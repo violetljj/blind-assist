@@ -44,6 +44,8 @@ import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.MobileOff
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -73,6 +75,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -108,6 +111,7 @@ internal fun FusionScreen(
     onStart:()->Unit, onStop:()->Unit, onCalibrate:()->Unit,
     onSpeech:(Boolean)->Unit, onVibration:(Boolean)->Unit, onDemoRules:(Boolean)->Unit, onRaiseVolume:()->Unit, onBack:()->Unit,
     uniDepth:Boolean=false, uniDepthAvailable:Boolean=false, onUniDepth:(Boolean)->Unit={},
+    comparison: @Composable () -> Unit = {},
 ) {
     // Freshness and the short alarm hold are computed in the Activity loop (display smoothing only).
     val held=view.copy(head=shownHead,body=shownBody)
@@ -123,6 +127,7 @@ internal fun FusionScreen(
         Viewfinder(held,preview,fresh,active,verdict,accent,onBack)
         Column(Modifier.padding(horizontal=18.dp).padding(top=18.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             ControlDock(active,leaseBusy,speech,vibration,onStart,onStop,onSpeech,onVibration)
+            comparison()
             AnimatedVisibility(audioWarning!=null,enter=fadeIn()+expandVertically(),exit=fadeOut()+shrinkVertically()) {
                 NoticeRow(audioWarning ?: "",if(audioWarning?.startsWith("媒体音量")==true) "调高音量" else null,onRaiseVolume)
             }
@@ -150,6 +155,69 @@ internal fun FusionScreen(
 
 private fun Verdict.color()=when(this) {
     Verdict.WAITING -> FxFaint; Verdict.CLEAR -> FxClear; Verdict.BODY -> FxBody; Verdict.HEAD, Verdict.BOTH -> FxHead
+}
+
+@Composable
+internal fun TrialPanel(
+    active: Boolean, scene: TrialScene?, trial: AlertTrial?, status: String, saving: Boolean,
+    retry: Boolean, onSelect: (TrialScene?) -> Unit, onRetry: () -> Unit,
+) {
+    if (active && trial == null && status.isEmpty()) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(FxSurface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!active) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("记录提醒对照", color=FxText, fontWeight=FontWeight.SemiBold, modifier=Modifier.weight(1f))
+                Switch(scene != null, { onSelect(if (it) TrialScene.BAR else null) },
+                    enabled=!saving && !retry, modifier=Modifier.testTag("trial_enable")
+                        .semantics { contentDescription="记录提醒对照" })
+            }
+            if (scene != null) {
+                val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.2f) 1 else 2
+                TrialScene.entries.chunked(columns).forEach { pair ->
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { item ->
+                            FilterChip(scene==item, { onSelect(item) },
+                                modifier=Modifier.weight(1f).heightIn(min=48.dp),
+                                label={ Text(item.label, color=if (scene==item) FxNight else FxText) },
+                                colors=androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor=FxInfo))
+                        }
+                    }
+                }
+                Text("基础测距只计数，只有融合会发出提示。停止后在本机保存时间和判断，不录音、不存图。最多约 5 分钟。",
+                    color=FxMuted, fontSize=14.sp)
+            }
+        }
+        if (trial != null) {
+            var stage by remember(trial) { mutableIntStateOf(0) }
+            var elapsed by remember(trial) { mutableLongStateOf(0L) }
+            LaunchedEffect(trial) {
+                while (true) {
+                    elapsed=android.os.SystemClock.elapsedRealtime()-trial.originMs
+                    kotlinx.coroutines.delay(100)
+                }
+            }
+            Text("${trial.scene.label} · 对照记录中", color=FxInfo, fontWeight=FontWeight.Bold)
+            Text("计时 ${elapsed / 1000}.${elapsed / 100 % 10} 秒", color=FxText, style=Tabular,
+                modifier=Modifier.clearAndSetSemantics { contentDescription="对照计时中" })
+            val approach=trial.scene.approach
+            Text(when {
+                stage==0 -> "标定并准备好后，点下方按钮标记起点。"
+                stage==1 && approach -> "到预先选好的参考线时，由同伴点下方按钮。"
+                else -> "标记已记下。结束这段时点上方“停止”保存。"
+            }, color=FxText, fontSize=14.sp)
+            if (stage==0 || (approach && stage==1)) {
+                Button(onClick={
+                    if (trial.mark(android.os.SystemClock.elapsedRealtime())) stage++
+                }, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("trial_mark")) {
+                    Text(if(stage==0) "标记起点" else "到达参考线")
+                }
+            }
+        }
+        if (status.isNotEmpty()) Text(status, color=if(retry) FxBody else FxText, fontSize=14.sp,
+            modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
+        if (retry && !saving) Button(onClick=onRetry) { Text("重新保存") }
+    }
 }
 
 // ---------------------------------------------------------------- viewfinder
@@ -500,7 +568,7 @@ private fun SpokenLine(text:String?) {
         Icon(Icons.AutoMirrored.Rounded.VolumeUp,null,tint=FxInfo,modifier=Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Crossfade(text,label="spoken") { t ->
-            Text(if(t==null) "尚无播报 · 报警确认后会在这里显示" else "“$t”",color=if(t==null) FxFaint else FxText,fontSize=14.sp,maxLines=1,
+            Text(if(t==null) "尚无提醒请求" else "提醒请求：“$t”",color=if(t==null) FxFaint else FxText,fontSize=14.sp,maxLines=1,
                 overflow=TextOverflow.Ellipsis)
         }
     }

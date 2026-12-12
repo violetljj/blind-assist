@@ -4,6 +4,7 @@ AtomS3R-M12 拍彩色画面，板上的 BMI270 记录姿态；XIAO ESP32-S3 连�
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
+| 看横杆、玻璃门、空走廊什么时候提醒 | [9 段眼镜回放与另外两组对照](THREE_SCENES_20261213.md) · [用同一趟数据比较提醒](../../../docs/HARDWARE_OBSTACLE_DEMO.md#同一趟基础测距和融合各会提醒几次) |
 | 用已配好的眼镜 | [手机采集与导出](../../../docs/PHONE_DATA_CAPTURE.md) · [基础提醒和融合演示](../../../docs/HARDWARE_OBSTACLE_DEMO.md) |
 | 换热点、排查断线 | [双网络配置与手机采集](#双网络配置与手机采集) · [热点切换实测](HOTSPOT_PRIORITY_20261013.md) |
 | 在电脑上看实时数据 | [硬件观测台](DASHBOARD.md) · [M3 台架演示](CNH_M3_LIVE_DEMO_20261010.md) · [USB 采集与离线检查](#采集与离线检查) |

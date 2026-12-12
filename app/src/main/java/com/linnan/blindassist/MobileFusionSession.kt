@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import com.linnan.blindassist.capture.*
+import com.linnan.blindassist.device.glasses.H3Reference
 import com.linnan.blindassist.vision.*
 import org.json.JSONObject
 import androidx.compose.ui.graphics.asImageBitmap
@@ -45,6 +46,7 @@ internal class MobileFusionSession(
     private val demoRules: Boolean = true,
     /** Direction A (2026-11-18): UniDepth-V2-S metric depth x one scale (ToF -> own ground -> previous) instead of DAV2-S. */
     private val metricDepth: Boolean = false,
+    private val reference: H3Reference? = null,
     private val publishFrame: (androidx.compose.ui.graphics.ImageBitmap, Long) -> Unit = { _, _ -> },
     private val publish: (MobileFusionView) -> Unit,
 ) : AutoCloseable {
@@ -177,8 +179,9 @@ internal class MobileFusionSession(
                 if(current()) { alive(); inputs.addImu(r); r.frame?.let { gait.add(r.hostReceivedMonotonicNs,it.accelG) } }
             },onStatus=::status)
             Stream.TOF -> TcpCnhCaptureSource(tofHost).also { tofSource=it }.start(onRecord={ r ->
-                val f=r.frame ?: return@start
                 if(!current()) return@start
+                reference?.accept(r,SystemClock.elapsedRealtimeNanos())
+                val f=r.frame ?: return@start
                 alive()
                 val match=inputs.match(r.hostReceivedMonotonicNs)
                 val pose=match.imu?.frame?.let { camera?.attitude(it) }
@@ -204,6 +207,7 @@ internal class MobileFusionSession(
             ((streamAttempts[stream] ?: 0)+1).also { streamAttempts[stream]=it }
         }
         reconnectCount.incrementAndGet()
+        if (stream == Stream.TOF) reference?.disconnect()
         reconnectNote="${stream.label} 连接中断，正在自动重连（第 $attempt 次）"
         inputs.invalidate(clearInputs=true)?.let {
             rgbPending.set(null)

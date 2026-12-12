@@ -2,6 +2,8 @@ package com.linnan.blindassist.device.glasses
 
 import com.linnan.blindassist.capture.CnhCaptureRecord
 import com.linnan.blindassist.risk.DemoTofCell
+import com.linnan.blindassist.risk.DemoTofDecision
+import com.linnan.blindassist.risk.TofCorridorDemo
 import org.json.JSONObject
 
 /** H3 ms is post-read device uptime, NOT an exposure stamp or a phone-clock mapping. */
@@ -38,3 +40,33 @@ internal class H3RangeAdapter {
 
 internal data class H3RangeSample(val boot: String, val sequence: Long,
     val cells: List<DemoTofCell>, val receivedMs: Long)
+
+/** Silent reference on the fusion page. Share the source, not the model or the IMU gate. */
+class H3Reference {
+    data class Reading(val sequence: Long, val receivedMs: Long, val decision: DemoTofDecision,
+        val axisProbe: DemoTofDecision)
+
+    companion object {
+        // The older mount used raw rows for left/right; the upright October mount used columns.
+        // Keep this diagnostic separate: TofCorridorDemo already reverses both axes.
+        fun axisProbe(cells: List<DemoTofCell>): DemoTofDecision = TofCorridorDemo.evaluate(
+            8, 8, cells.map { it.copy(zone = it.zone % 8 * 8 + it.zone / 8) }, true)
+    }
+
+    private var adapter = H3RangeAdapter()
+    @Volatile private var latest: Reading? = null
+
+    @Synchronized fun accept(record: CnhCaptureRecord, nowNs: Long) {
+        if (record.kind == "transport_connection" || record.kind == "boot") latest = null
+        val sample = adapter.accept(record, nowNs) ?: return
+        latest = Reading(sample.sequence, sample.receivedMs,
+            TofCorridorDemo.evaluate(8, 8, sample.cells, true), axisProbe(sample.cells))
+    }
+
+    @Synchronized fun disconnect() {
+        adapter = H3RangeAdapter()
+        latest = null
+    }
+
+    fun at(nowMs: Long) = latest?.takeIf { HardwareWifiFreshness.fresh(it.receivedMs, 0, nowMs) }
+}

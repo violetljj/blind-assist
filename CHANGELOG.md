@@ -6,6 +6,8 @@
 
 **以下功能已进源码，主应用版本号仍为 10.20.1。** 首页“开始辅助”的判断和提醒方式没有变，随包的 YOLO11n 模型也没换。
 
+- **[记录提醒对照](docs/HARDWARE_OBSTACLE_DEMO.md#同一趟基础测距和融合各会提醒几次)**：在融合演示里选横杆、正对玻璃门、路过橱窗或空走廊。标记起点和参考线，停止后看基础测距和融合各发了几次提醒请求。只有融合出声，另记语音引擎回调；判断是否真的响了需要现场录音。默认关闭，不保存画面或声音。
+
 - **融合演示**：停止演示后，可以在“深度模型”里切换默认的 DAV2-S 和另行部署的 UniDepth-V2-S（方向 A）。新模型已在手机上回放旧录像，尚未接眼镜实时验证。[安装和使用](docs/HARDWARE_OBSTACLE_DEMO.md#安装融合模型) · [回放记录](research/active/hardware-bringup/DIRECTION_A_APP_INTEGRATION_20261118.md)
 - **EgoGeom 调试页**：可用手机相机和运动传感器测试测距与玻璃识别。新增 Kotlin 时序计算、风险判断和 QNN 原生运行库。`EgoGeomWearableDemoActivity` 只在调试包里，不在首页。[打开方式](research/active/egogeom-omni-v0/README.md#怎样打开手机上的调试页)
 - **独立应用**：新增 [EgoClear 手持演示和真机测试](research/active/egoclear-v0/README.md)，模型需单独部署。[个人物品识别](apps/demos/teachable-object-app/README.md)可以复用教过的物品特征，保存前会提示可能的混淆，支持撤销和成对展示。

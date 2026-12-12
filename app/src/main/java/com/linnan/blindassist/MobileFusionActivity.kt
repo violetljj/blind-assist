@@ -41,6 +41,11 @@ class MobileFusionActivity : ComponentActivity() {
     private var uniDepthAvailable by mutableStateOf(false)
     private var lastSpoken by mutableStateOf<String?>(null)
     private var announcer:MobileFusionAnnouncer?=null
+    private var trialScene by mutableStateOf<TrialScene?>(null)
+    private var trial by mutableStateOf<AlertTrial?>(null)
+    private var trialStatus by mutableStateOf("")
+    private var savingTrial by mutableStateOf(false)
+    private var unsaved by mutableStateOf<TrialResult?>(null)
     // Time-dependent display state is computed in the 100 ms loop below and only written when it
     // changes, so the page recomposes on real transitions rather than on every tick.
     private var fresh by mutableStateOf(false)
@@ -75,13 +80,16 @@ class MobileFusionActivity : ComponentActivity() {
         demoRules=preferences.getBoolean("demo_rules",true)
         uniDepthAvailable=com.linnan.blindassist.vision.UniDepthRuntimeFactory.available(root)
         uniDepth=uniDepthAvailable && preferences.getBoolean("depth_unidepth",false)
-        announcer=MobileFusionAnnouncer(this)
+        announcer=MobileFusionAnnouncer(this) { id, phase, ms ->
+            trial?.progress(id, phase, ms)
+        }
         // Load DAV2/ToF models while the presenter is still on the idle screen.
         if(requiredFiles.all { File(root,it).isFile }) MobileFusionModels.preload(application,root,uniDepth)
         setContent { BlindAssistTheme {
             Surface(Modifier.fillMaxSize(),color=FxNight) {
                 FusionScreen(
-                    view=view,active=active,fresh=fresh,shownHead=shownHead,shownBody=shownBody,leaseBusy=leaseBusy,
+                    view=view,active=active,fresh=fresh,shownHead=shownHead,shownBody=shownBody,
+                    leaseBusy=leaseBusy || (trialScene != null && (savingTrial || unsaved != null)),
                     preview={ liveFrame.value },modelsReady=modelsReady,thermal=thermal,audioWarning=audioWarning,
                     speech=speech,vibration=vibration,demoRules=demoRules,lastSpoken=lastSpoken,
                     onStart=::startExperiment,onStop=::stopExperiment,
@@ -94,6 +102,10 @@ class MobileFusionActivity : ComponentActivity() {
                         if(requiredFiles.all { f -> File(root,f).isFile }) MobileFusionModels.preload(application,root,it) },
                     onRaiseVolume=::raiseVolume,
                     onBack={ finish() },
+                    comparison={
+                        TrialPanel(active, trialScene, trial, trialStatus, savingTrial, unsaved != null,
+                            onSelect={ trialScene=it }, onRetry={ unsaved?.let(::saveTrial) })
+                    },
                 )
             }
         } }
@@ -117,7 +129,12 @@ class MobileFusionActivity : ComponentActivity() {
                 val strict=active && view.receiptNs>0 && now-view.receiptNs in 0..750_000_000L && view.ready
                 announcer?.let { a ->
                     a.speech=speech; a.vibration=vibration
-                    a.update(now/1_000_000,strict && view.head,strict && view.body,view.nearestM)?.let { lastSpoken=it }
+                    val request=a.update(now/1_000_000,strict && view.head,strict && view.body,view.nearestM)
+                    if(request!=null) lastSpoken=request.text
+                    trial?.let {
+                        it.tick(now/1_000_000,view,strict,speech,request)
+                        if(it.full) finishTrial("limit")
+                    }
                 }
                 if(tick++%10==0) checkAudio()
                 delay(100)
@@ -179,10 +196,13 @@ class MobileFusionActivity : ComponentActivity() {
         val preferences=getSharedPreferences("phone_capture",MODE_PRIVATE)
         val atom=preferences.getString("atom_host",preferences.getString("imu_host","192.168.5.9"))!!
         val tof=preferences.getString("host","192.168.5.10")!!
+        if (trialScene != null && (savingTrial || unsaved != null)) return
         val token=generation.incrementAndGet()
+        trial=trialScene?.let { AlertTrial(it,SystemClock.elapsedRealtime(),uniDepth,demoRules) }
+        if (trial != null) trialStatus=""
         active=true; view=MobileFusionView(message=if(MobileFusionModels.ready) "模型已就绪，正在连接三路传感器" else "准备模型…",
             demoRules=demoRules); lastSpoken=null; liveFrame.value=null; headSeenNs=0; bodySeenNs=0
-        session=MobileFusionSession(application,root,atom,tof,demoRules,metricDepth=uniDepth,publishFrame={ image, receiptNs ->
+        session=MobileFusionSession(application,root,atom,tof,demoRules,metricDepth=uniDepth,reference=trial?.reference,publishFrame={ image, receiptNs ->
             pendingFrame.set(image); liveFrameNs=receiptNs
             if(framePostQueued.compareAndSet(false,true)) runOnUiThread {
                 framePostQueued.set(false)
@@ -193,7 +213,7 @@ class MobileFusionActivity : ComponentActivity() {
             runOnUiThread {
                 if(active && generation.get()==token && session?.accepts(value)==true) {
                     view=value
-                    if(value.terminal) { active=false; session=null }
+                    if(value.terminal) { active=false; session=null; finishTrial("error") }
                 }
             }
         }.also { applyThermalTo(it); it.start() }
@@ -201,14 +221,41 @@ class MobileFusionActivity : ComponentActivity() {
 
     private fun applyThermalTo(target:MobileFusionSession) { session=target; applyThermal() }
 
-    internal fun stopExperiment() {
+    private fun finishTrial(reason: String) {
+        val current=trial ?: return
+        trial=null
+        saveTrial(current.finish(SystemClock.elapsedRealtime(),reason))
+    }
+
+    private fun saveTrial(result: TrialResult) {
+        if (savingTrial) return
+        savingTrial=true
+        trialStatus="正在保存对照记录…"
+        // A background / back press must not cancel the write or block socket cleanup.
+        kotlin.concurrent.thread(name="alert-trial-save") {
+            val saved=runCatching { result.save(checkNotNull(getExternalFilesDir(null)) { "本地目录不可用" }) }
+            runOnUiThread {
+                savingTrial=false
+                unsaved=if (saved.isSuccess) null else result
+                val prefix=if (result.trace.getString("reason")=="limit") "已到记录上限，后续不再记录。 " else ""
+                trialStatus=prefix+result.summary+saved.fold(
+                    onSuccess={ " 已保存到 alert-trials/${it.name}" },
+                    onFailure={ " 保存失败：${it.message}。请重试后再离开。" })
+            }
+        }
+    }
+
+    internal fun stopExperiment() = endSession("stop")
+
+    private fun endSession(reason: String) {
         generation.incrementAndGet(); active=false
+        finishTrial(reason)
         session?.close(); session=null
         announcer?.silence(); liveFrame.value=null
         view=MobileFusionView(message="已停止，连接与推理正在释放",demoRules=demoRules)
     }
 
-    override fun onStop() { stopExperiment(); super.onStop() }
+    override fun onStop() { endSession("background"); super.onStop() }
     override fun onDestroy() {
         announcer?.shutdown(); announcer=null
         if(isFinishing) MobileFusionModels.releaseWhenIdle()

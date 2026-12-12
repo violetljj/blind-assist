@@ -2,10 +2,12 @@ package com.linnan.blindassist
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -76,7 +78,10 @@ internal class MobileGaitDetector(private val windowNs: Long = 2_000_000_000L, p
 
 /** Event speech/vibration for the fusion demo: first confirmed alarm immediately, repeat while it
  * persists, re-arm after one second without an alarm. Never announces "clear" or "safe". */
-internal class MobileFusionAnnouncer(context: Context) {
+internal class MobileFusionAnnouncer(
+    context: Context,
+    private val progress: (String, String, Long) -> Unit = { _, _, _ -> },
+) {
     private val appContext = context.applicationContext
     @Volatile private var ready = false
     /** null while the engine initialises; false when Chinese speech cannot be produced. */
@@ -88,6 +93,19 @@ internal class MobileFusionAnnouncer(context: Context) {
             val language = if (status == TextToSpeech.SUCCESS)
                 runCatching { tts.setLanguage(Locale.SIMPLIFIED_CHINESE) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
             else TextToSpeech.LANG_NOT_SUPPORTED
+            if (language >= TextToSpeech.LANG_AVAILABLE) {
+                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    private fun report(id: String?, phase: String) {
+                        if (id != null) progress(id, phase, SystemClock.elapsedRealtime())
+                    }
+                    override fun onStart(utteranceId: String?) = report(utteranceId, "start")
+                    override fun onDone(utteranceId: String?) = report(utteranceId, "done")
+                    @Deprecated("Legacy TTS callback")
+                    override fun onError(utteranceId: String?) = report(utteranceId, "error")
+                    override fun onError(utteranceId: String?, errorCode: Int) = report(utteranceId, "error")
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) = report(utteranceId, "stop")
+                })
+            }
             ready = status == TextToSpeech.SUCCESS && language >= TextToSpeech.LANG_AVAILABLE
             speechAvailable = ready
         }
@@ -98,32 +116,30 @@ internal class MobileFusionAnnouncer(context: Context) {
 
     var speech = true
     var vibration = true
-    var repeatMs = 6_000L
-    private var lastAlertMs = -1L
-    private var lastKind = ""
-    private var quietSinceMs = -1L
+    private val policy = FusionReminderPolicy()
+    private var nextId = 0L
 
-    /** Returns the spoken text when an alert was issued. */
-    fun update(nowMs: Long, head: Boolean, body: Boolean, distanceM: Double): String? {
-        if (!head && !body) {
-            if (quietSinceMs < 0) quietSinceMs = nowMs
-            if (nowMs - quietSinceMs >= 1_000) { lastAlertMs = -1; lastKind = "" }
-            return null
-        }
-        quietSinceMs = -1
+    /** The engine may reject, delay or cancel a request. Even onStart is not an acoustic measurement. */
+    fun update(nowMs: Long, head: Boolean, body: Boolean, distanceM: Double): FusionRequest? {
+        if (!policy.due(nowMs, head, body)) return null
         val kind = when { head && body -> "前方有障碍，注意头部"; head -> "注意头部前方障碍"; else -> "前方有障碍" }
-        val due = lastAlertMs < 0 || nowMs - lastAlertMs >= repeatMs || (kind != lastKind && nowMs - lastAlertMs >= 1_500)
-        if (!due) return null
-        lastAlertMs = nowMs; lastKind = kind
         val text = if (distanceM.isFinite()) "%s，约%.1f米".format(kind, distanceM) else kind
-        if (speech && ready) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "fusion-alert")
+        val id = "fusion-${++nextId}"
+        val state = when {
+            !speech -> "muted"
+            !ready -> "unavailable"
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS -> "queued"
+            else -> "rejected"
+        }
         if (vibration && vibrator?.hasVibrator() == true) {
             val pattern = if (head) longArrayOf(0, 120, 90, 120, 90, 120) else longArrayOf(0, 260)
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
         }
-        return text
+        return FusionRequest(id, text, state)
     }
 
-    fun silence() { runCatching { tts.stop() }; vibrator?.cancel(); lastAlertMs = -1; lastKind = ""; quietSinceMs = -1 }
+    fun silence() { runCatching { tts.stop() }; vibrator?.cancel(); policy.reset() }
     fun shutdown() { silence(); tts.shutdown() }
 }
+
+internal data class FusionRequest(val id: String, val text: String, val state: String)

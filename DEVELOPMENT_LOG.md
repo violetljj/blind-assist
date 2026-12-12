@@ -2,6 +2,12 @@
 
 These are dated engineering notes. See [project status](docs/PROJECT_STATE.md) for what works today, the [changelog](CHANGELOG.md) for app versions, and the [history index](docs/history-index.md) for archived experiments.
 
+## 2026-12-13 — 眼镜提醒对照实测包
+
+- [融合演示](docs/HARDWARE_OBSTACLE_DEMO.md#同一趟基础测距和融合各会提醒几次)增加自选记录。测距和融合共用一个 H3 连接，基础和行列对照静默。记录起点、参考线、姿态、提醒请求和语音引擎回调，另可对照现场录音。未改首页判断，不新增录音权限。
+- [9 段开发回放](research/active/hardware-bringup/THREE_SCENES_20261213.md)：横杆首次头部提醒对假定俯仰角敏感。侧开的玻璃门也会触发，暂不换 G2。没有新实走数据。
+- 本地实测包，不发布新版，仍用 10.20.1（64）。`artifacts.local/work/alert-trial-20261213/` 的 demo / debug 包 SHA-256 前 12 位分别为 `E76ED783DCF6` / `F25C4CB4792C`。相关 JVM 测试、回放、语音记录核对脚本、Compose 测试编译、demo 必查 lint、两种构建及包名、签名和 16 KB 静态对齐已通过。未接手机和眼镜，真机、TalkBack、大字布局和实声均为 `NOT_TESTED`。
+
 ## 2026-10-15 — Remaining contribution review
 
 - Repaired and integrated PR #22/#23 receipt contracts under tools/contracts, preserving their contributor history: 64 unit tests and 13 independent Draft 2020-12 fixture checks passed. Fixed misleading PASS paths for identities, evidence completeness, rates/denominators, session performance, parameters and authority. Examples remain synthetic; no real provenance, threshold freeze or candidate admission is claimed.
@@ -185,15 +191,7 @@ These are dated engineering notes. See [project status](docs/PROJECT_STATE.md) f
 
 ## 2026-10-12 — v10.16.0 phone RGB + CNH + Atom IMU capture
 
-- Goal/scope: foreground phone RGB + H3 CNH + Atom IMU capture, durable raw records, independent clocks, interruptions and ZIP export. No experiment/training budget; scoped build/tests and live acquisition/export acceptance, fixing observed failures.
-- Added home entry, nominal VGA10Hz CameraX, full raw64x16 CNH, notes/session list, raw issue/tail retention, atomic manifests and recovery. No clock/geometry or model promotion.
-- Added UDP discovery and dual USB-provisioned Wi-Fi profiles, preserving legacy NVS and switching on loss.
-- Preserved initial H3 first-line EOF; repaired whole-row30ms budget to400ms/200ms no-progress. Post-flash is_alive failed, user cold power-cycle restored CNH. Actual24-frame decoder,50RGB/27CNH and system-picker exact ZIP passed.
-- Atom full8MB flash backed up first:SHA256 a46ed2a0b5ed73fec719523d9c493dadcdc20ac23e4f0020e0bf7468658cd68e. IMU phase only flashed Atom; failed I2C1 collision retained, BMI moved toI2C0 after camera init, MJPEG/STA identity restored.
-- Added TCP3336 raw6axis/gravity/native pose, QPC nearest receipt alignment, per-frame pose and phone raw/index persistence. Desktop60s:6002IMU99.992Hz/306CNH5.10298Hz,no gaps;pitch SD.059765deg/drift-.188655deg. Old15.625ms clock retained;QPC102/102,absP958.7625ms.
-- Historical phone-camera LAN/hotspot/restoredLAN counts50/25/507,51/27/509,50/25/506; causal25/25,26/27,25/25,P9510.438/10.465/11.196ms; ZIP57/58/57 entries exact. First hotspot CNH correctly unavailable; hotspot off restored Atom4.250s/ToF6.469s in same boots, then homepage/clients released.
-- Operator reference return +3.856718deg, no optical accuracy claim/retuning; companion mounting record saved. Real12-frame CPU frozen replay:7warm/5READY,no extra reset/nonfinite,hashes/thresholds unchanged.
-- 27 Android focused tests/build/lint/APK/recreation passed; version46 SHA256 C14E12186E2F42D991F462A3F74C5D03E243E8BA089D393A7708BF89C9A90714. Firmware14/host11 tests passed. Complete failures, receipts, rollback and limits: [Atom IMU report](research/active/hardware-bringup/ATOM_IMU_PITCH_20261012.md), ignored phone-capture-v1/phone-capture-imu-v1/atom-imu-v1 payloads.
+手机画面、H3 测距和眼镜姿态可同时录制并导出。这次热点切换中，姿态比测距先恢复；刷写后连接检查失败，断电重启后恢复。完整测试、失败记录、固件备份和 APK 校验值见[原始日志](https://github.com/violetljj/blind-assist/blob/ca2caefb6a4c06c1cc0fb5d29a9580d75bda910a/DEVELOPMENT_LOG.md#2026-10-12--v10160-phone-rgb--cnh--atom-imu-capture)及[姿态报告](research/active/hardware-bringup/ATOM_IMU_PITCH_20261012.md)。
 
 ## Earlier milestones
 

@@ -18,8 +18,8 @@
 
 ## 研究进展和下一步
 
-- **[实机融合](../research/active/hardware-bringup/CURRENT.md)**：新模型在手机上跑过旧录像。接下来要连上眼镜，核对安装高度、网络延迟和实际播报时机。
-- **[EgoGeom：测距与玻璃门](../research/active/egogeom-omni-v0/CURRENT.md)**：手机上测过 G2；G3.1 在静态图片里能发现更多玻璃门，还要看走近时能否及时提醒、路旁橱窗会不会引起误报。EgoGeom 有独立调试页，不是融合演示的第三个选项。
+- **[实机融合](../research/active/hardware-bringup/CURRENT.md)**：回放同一段约 16 秒的空走廊，基础测距请求提醒 4 次，两个融合版本都是 0 次。横杆能不能早报，很受输入的姿态角影响。新加的[记录提醒对照](HARDWARE_OBSTACLE_DEMO.md#同一趟基础测距和融合各会提醒几次)可以同一趟比较两套判断，还没接眼镜实测。
+- **[EgoGeom：测距与玻璃门](../research/active/egogeom-omni-v0/CURRENT.md)**：手机上测过 G2；G3.1 在照片里能发现更多玻璃门，但两段门开在侧边的录像也都触发了，暂不替换 G2。EgoGeom 有独立调试页，不是融合演示的第三个选项。
 - **[EgoClear：只用相机](../research/active/egoclear-v0/CURRENT.md)**：在户外头戴录像的模拟评测中，超过一半的事件仍迟报或漏报。下一步要用独立演示 App 录下走廊和下台阶过程，逐段核对。
 - **[无障碍体验](DEVICE_REGRESSION.md#无障碍回归矩阵)**：已有界面自动化用例；[检查记录](accessibility/DEFAULT_FLOW_AUDIT.md)里，TalkBack 和大字显示仍是 `NOT_TESTED`。
 
@@ -29,4 +29,4 @@
 
 [提醒策略与多帧记忆](../research/active/walk-alert-r0/CURRENT.md)已于 2026-11-17 结束；[DTR 动态避障](../research/active/dtr-r0/CURRENT.md)保留旧结果（`DTR_R2_DYNAMIC_RETAINED`）；[L10 目标引导](../research/active/l10-r0/CURRENT.md)暂停（`L10_R0_PAUSED`）。
 
-研究记录截至 2026-12-05。整理前原文见 Git `064d3435`，更早版本见 `243463f1`、`83fbc28a`。
+研究记录截至 2026-12-13。整理前原文见 Git `064d3435`，更早版本见 `243463f1`、`83fbc28a`。

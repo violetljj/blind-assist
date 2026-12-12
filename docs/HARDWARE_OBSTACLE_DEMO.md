@@ -85,6 +85,40 @@
 
 实时演示只用当时已经收到的数据。离线评测可能使用整段平均姿态、时间更近但稍后才到的画面。即便选了相同规则，页面表现也不能代替[正式离线评测](../research/active/hardware-bringup/FROZEN_FUSION_EVAL_RUNBOOK.md)。
 
+### 同一趟，基础测距和融合各会提醒几次？
+
+用带 **记录提醒对照** 开关的实测包。默认关闭。打开后，同一批测距数据交给两套判断，只有融合按本页的开关发声或震动。基础测距只记录如果用标准档会发出哪些提醒，不会再开一条连接。**选场景只给记录起名字，不会告诉算法答案。** 玻璃门场景测试的是眼前的东西会不会触发提醒，没有加载专门识别玻璃的 G2 或 G3.1。
+
+1. **布置一趟只测一件事。** 用软质横杆或正面的关闭玻璃门，预先在障碍前留出余量，划一条停止参考线；另做一趟沿橱窗平行经过和一趟走空走廊。用支架移动设备或由能看清现场的人操作，同伴负责标记。不要让人靠提示去试撞。支架移动可能被判为站立，别和佩戴行走混算。
+2. 在 **融合演示** 打开 **记录提醒对照**，选 **悬空横杆 / 正对玻璃门 / 路过橱窗 / 空走廊** 之一。按上面步骤启动并标定。保持起点、速度和安装角度可比。检查语音、音量和三路输入；准备好后点 **标记起点**。预热期间的请求另存，不重置提醒间隔，之前一直在报也要记下来。
+3. 正面两种场景到线即停，由同伴点 **到达参考线**。再等片刻，保留可能的迟报。经过橱窗或空走廊不用标线。每趟点 **停止**，看保存状态，再开下一段。退到后台、出错、到达 3,000 次检查上限（约 5 分钟）也会尝试保存，和正常结束分开看。一次检查约 100 毫秒，同一帧可能被检查多次。
+4. 看三件事：**到线前有没有报，横杆有没有提醒头部，没东西挡路时被打扰了几次。** 页面分开显示提醒请求与语音引擎开始回调。回调不是实际出声。没有标起点、缺数据、语音关闭、没收到回调都不能当作“没有误报”。
+
+记录保存在手机应用专属的 `files/alert-trials/`，不含图像或录音。卸载前先导出。下例只读取这次指定手机的对照记录，文件名与停止后的提示一致。每次用新目录，保留中断段。
+
+```powershell
+$serial = '替换为目标手机序列号'
+$out = "artifacts.local/work/alert-trials-$(Get-Date -Format yyyyMMdd-HHmmss)"
+New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
+adb -s $serial pull /sdcard/Android/data/com.linnan.blindassist/files/alert-trials $out
+if ($LASTEXITCODE -ne 0) { throw '拉取失败，保留手机原件' }
+Get-ChildItem -LiteralPath $out -Filter 'trial-*.json' -Recurse | ForEach-Object {
+    $_.Name
+    python -X utf8 -B research/active/hardware-bringup/host/score_alert_trial.py $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw '本段无法核对，请检查记录' }
+}
+```
+
+**要量实际出声时间**，另用一台设备在获准的受控场地同时拍到计时、标线和手机声音。只拍设备和场地，不拍无关人员。对照屏幕计时把声音起点换成毫秒。另存复核文件，原始记录不改。下面是格式示例，不是实测值：
+
+```json
+{"trial_id":"从本段 JSON 复制","source":"现场录像文件名","reviewed_full_interval":true,"uncertainty_ms":200,"onsets":[{"id":"fusion-2","ms":7240}]}
+```
+
+- 逐次核对起点到结束之间的障碍语音。能对应请求时填该行 `id`，不确定就只写 `ms`；核对完整段确实没有出声时填空数组。录音不全就不用这个文件。
+- 按计时刷新、录像同步、人工点线等误差填写 `uncertainty_ms`。对[核对脚本](../research/active/hardware-bringup/host/score_alert_trial.py)传入本段 JSON 后追加 `--audio 复核文件路径`。正数表示在线前，负数表示在线后，误差范围内不分先后。收包到出声不含传感器曝光与传输。基础测距静默，不能推算它的实声时间。
+- “仅交换测距行列”只排查安装方向；“估算报警状态时长”按状态保持到下次检查或测距过期计算，不是声音持续时间。[已有录像里，提醒次数变少，报警反而持续更久](../research/active/hardware-bringup/THREE_SCENES_20261213.md)。
+
 ## 安装融合模型
 
 基础辅助和原始数据采集不用装融合模型。要演示融合，顺序是 **先装 debug → 写入模型 → 覆盖安装 demo → 系统预编译**。脚本靠 `adb shell run-as` 写入 App 私有目录，直接装不可调试的 `demo` 包后再写会失败。
@@ -99,25 +133,35 @@
 | `mobile-fusion-integration-20261012/` | `camera.json`、`atom_remap.bin`、`cnh_strong_m3.onnx`、`cnh_strong_calibration.bin` |
 | `unidepth-atom-app-20261118/`（可选） | `unidepth_s_atom_658x490_fp32.dlc`、`unidepth_s_atom_rays_658x490.raw` |
 
-先列出设备并构建。这里显式开启运行库，避免缺少 SDK 时只构建出不能跑融合的 APK。
+**已有 12 月 13 日的实测包，不用重新构建。** 在仓库根目录运行下面几行，确认能找到两个包，再往下看安装步骤。如果手机已经装好这副眼镜的融合模型，只需覆盖安装 demo 并预编译，跳过 debug 和写模型两步。
 
 ```powershell
-adb devices -l
-pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDebug :app:assembleDemo -PenableDav2Snpe=true
+$apk = 'artifacts.local/work/alert-trial-20261213'
+$debugApk = (Resolve-Path "$apk/debug/BlindAssist-10.20.1-debug.apk" -ErrorAction Stop).Path
+$demoApk = (Resolve-Path "$apk/demo/BlindAssist-10.20.1-demo.apk" -ErrorAction Stop).Path
 ```
 
-构建成功后，替换下方序列号。两种包须使用同一个调试签名，才能用 `-r` 保留原数据。若签名冲突，先核对密钥和已装版本，不要卸载或清数据。更新模型会替换同名文件，若需保留旧模型和部署记录，请先备份。
+**从源码构建**才运行下面这段。显式开启运行库，避免缺少 SDK 时只构建出不能跑融合的 APK。
 
 ```powershell
-$serial = '替换为目标手机序列号'
+pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDebug :app:assembleDemo -PenableDav2Snpe=true
+if ($LASTEXITCODE -ne 0) { throw '构建失败，不安装旧包' }
 $apk = 'app/build/outputs/apk'
 if ((Get-Item -LiteralPath 'artifacts.local').LinkType) {
     $apk = 'artifacts.local/work/gradle-build/app/outputs/apk'
 }
+$debugApk = "$apk/debug/app-debug.apk"
+$demoApk = "$apk/demo/app-demo.apk"
+```
 
-adb -s $serial install -r "$apk/debug/app-debug.apk" &&
+**安装到指定手机。** 用 `adb devices -l` 查到目标手机，替换下方序列号。两种包须使用同一个调试签名，才能用 `-r` 保留原数据。若签名冲突，先核对密钥和已装版本，不要卸载或清数据。更新模型会替换同名文件，若需保留旧模型和部署记录，请先备份。
+
+```powershell
+$serial = '替换为目标手机序列号'
+
+adb -s $serial install -r $debugApk &&
     pwsh -NoProfile -File scripts/install_mobile_fusion_assets.ps1 -Serial $serial &&
-    adb -s $serial install -r "$apk/demo/app-demo.apk" &&
+    adb -s $serial install -r $demoApk &&
     adb -s $serial shell cmd package compile -m speed -f com.linnan.blindassist
 ```
 

@@ -214,6 +214,20 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit4)
+    testImplementation("org.json:json:20240303")
+    // Only the opt-in host replay needs a desktop native library. Leave the APK on ORT Android.
+    providers.gradleProperty("threeSceneReplay").orNull?.let { batch ->
+        testRuntimeOnly("com.microsoft.onnxruntime:onnxruntime:${libs.versions.onnxruntime.get()}")
+        configurations.matching { it.name == "debugUnitTestRuntimeClasspath" }.configureEach {
+            exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
+        }
+        val work = rootProject.file("artifacts.local/work")
+        tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
+            systemProperty("threeSceneReplay", batch)
+            systemProperty("replayWork", work.absolutePath)
+            doNotTrackState("Replay reads local captures and creates a unique evidence directory")
+        }
+    }
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
