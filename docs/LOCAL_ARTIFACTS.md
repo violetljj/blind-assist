@@ -1,160 +1,54 @@
 # 下载的文件、模型和实验结果放哪儿？
 
-本地数据、模型、运行结果和临时文件放在仓库里的 **`artifacts.local/`**，Git 会忽略这个目录。不要把数据集、设备日志或模型另放到仓库根目录。
+**统一从仓库的 `artifacts.local/` 进。** 主力机上它指向 F 盘，与[毕设工作区](WORK_LINES.md)共用存储，不共用操作授权。别在 E 盘另建同名实体目录。
 
-| 你要找什么 | 去哪里 |
-| --- | --- |
-| 刚编译的主应用 APK | 普通克隆：`app/build/outputs/apk/`；主力机：`artifacts.local/work/gradle-build/app/outputs/apk/` |
-| 融合演示模型和标定参数 | [按部署指南核对文件](HARDWARE_OBSTACLE_DEMO.md#安装融合模型)。它们不会随源码下载。 |
-| 以前的实验数据 | [查询本地清单](asset-management/README.md)。实验报告里写的旧路径不保证还有原文件。 |
-| 这次实验的新文件 | 先看下面的[目录分工](#新文件放在哪个目录)。每次运行单独建目录，不覆盖原结果。 |
+## 先找现成的
 
-**只想确认这台电脑把文件存在哪块盘？** 在仓库根目录运行：
+在仓库根目录运行。前两条只读，不下载文件、不登记使用，也不遍历数据集内部。
 
 ```powershell
-Get-Item -LiteralPath 'artifacts.local' | Select-Object FullName, LinkType, Target
+python tools/data/asset_catalog.py find unidepth
+python tools/data/asset_catalog.py find egogeom
+Get-Item -LiteralPath artifacts.local | Select-Object FullName, LinkType, Target
 ```
 
-下面的盘符只适用于指定机器。普通新克隆可能还没有这个目录。主力机应显示 `Junction` 和下面的 F 盘目标；如果链接缺失或目标不对，先核实路径，不要直接在 E 盘建同名文件夹。
-
-## 物理存储位置（2026-08-05 起）
-
-本节的 E:/F: 映射适用于主力机。已登记副机的 `artifacts.local` 指向副机自己的 G: 数据目录，详见 [副机交接](operations/WORKER_HANDOFF.md)。UE 采集、原始 RGB/深度、场景与缓存优先放副机；主力机默认只回收清单、哈希、指标、终态回执及必要预览，不自动镜像整批原始数据。
-
-`artifacts.local/` 是项目内的稳定逻辑路径，但其物理存储位于：
-
-```text
-F:\ba-data\blindassist-artifacts-20260805\
-```
-
-仓库中的 `artifacts.local` 是指向该位置的 Windows junction。因此，新的大下载、数据集、模型、解压缓存、训练或评测结果和临时文件必须继续写入 `artifacts.local/<category>/`，不要新建 E: 下的另一套数据目录；这些写入会自动落到 F:。需要直接指定绝对下载根目录的工具，使用上述 F: 路径，并仍须在 `artifacts.local/` 下保留清单、写入记录、校验值和任务记录。
-
-CARLA 算法资产库的兼容路径 `E:\linnan\CARLA` 也是 junction，物理目标为 `artifacts.local/runtime/carla-asset-library/`。已登记 Git worktree 的本地 `artifacts.local/` 必须分别指向 `artifacts.local/worktrees/<worktree>/`；不得在 worktree 内重新创建实体数据目录。
-
-当本机 `artifacts.local/` 是外置 junction 时，Gradle 的 root/module build directory 自动改写到 `artifacts.local/work/gradle-build/`。CI 或没有外置 artifact junction 的普通 clone 仍使用标准 `*/build/` 路径，避免改变发布工作流。
-
-下载、迁移或容量报告必须同时说明逻辑路径和物理目标盘：当目标是 `artifacts.local/...` 时，报告 F: 的可用空间，不能把工作目录位于 E: 或 E: 的剩余空间误报为实际落盘位置。
+- 找到 `models/…` 后先确认权重在，`receipt_only` 表示上次只登记到凭据或清单。部署见[融合模型](HARDWARE_OBSTACLE_DEMO.md#安装融合模型)。
+- 查某次运行，找 `work/<任务名>/` 和 `evidence/<任务名>/`。目录存在不代表数据齐全，也不代表它可以用作新的测试样本。用作实验输入时，按[资产说明](asset-management/README.md)核对内容和使用记录。
+- 主应用 APK 在主力机的 `artifacts.local/work/gradle-build/app/outputs/apk/`，普通克隆默认在 `app/build/outputs/apk/`。正式留存按 [APK 归档](APK_ARCHIVE.md)办理。
 
 ## 新文件放在哪个目录
 
-```text
-artifacts.local/
-  downloads/       # 可重新获取且具备 URL/hash/receipt 的下载缓存
-  evidence/        # 不可从结论反推的证据、manifest、receipt、ledger 与结果
-  models/          # ONNX/PT/SavedModel、校准数据和本地候选导出
-  presentations/   # 本地演示稿备份
-  work/            # 可重建的工作目录
-  tmp/             # 临时文件；清理前先核对归属、引用和授权
+| 目录 | 放什么 |
+| --- | --- |
+| `models/` | 权重、标定参数、可复用的模型导出及来源凭据 |
+| `downloads/` | 能按 URL、哈希和下载记录重新取得的原包 |
+| `evidence/` | 采集原件、数据清单、许可、实验结果、失败记录和恢复凭据 |
+| `work/` | 构建、中间特征和每次运行的独立工作目录 |
+| `tmp/` | 任务临时文件、锁和待交接材料 |
+| `presentations/` | 本地演示稿备份 |
+
+新任务在相应目录下按主题和运行编号分开存，不覆盖旧结果。可复用的输入用[共享资源库](RESOURCE_FABRIC.md)按内容编号引用。新接入一份稳定资产，可用下面的命令补登，不必全盘重扫。把末尾换成真实目录：
+
+```powershell
+pwsh -NoProfile -File tools/ba.ps1 assets base --path artifacts.local/models/my-model
 ```
 
-六个顶层类别不变；跨实验复用由 [Resource fabric](RESOURCE_FABRIC.md) 在这些
-类别内部提供：
+历史 `datasets/`、`nearfield/`、`hardware-bringup/`、`unreal/` 等目录仍有调用方。旧命令中的 `test-artifacts.local`、`.downloads`、`work`、`tmp` 可能是联接，统计时不要再加一次。新代码直接写 `artifacts.local/…`。
 
-```text
-downloads/resource-store/          # 可重获原始数据的内容寻址对象
-models/resource-store/             # 模型内容寻址对象
-evidence/resource-store/           # 不可替代或 sealed 原始对象
-work/resource-cache/normalized/    # 共享规范化数据
-work/resource-cache/features/      # 共享特征
-evidence/resource-fabric/          # 文件索引、使用记录、难例、实验清单和报告
-```
+## 怎么瘦身
 
-**用来挑过阈值的录像，不能再当作没看过的测试样本。** 仍然可以用它训练、排错、缓存特征、查找难例和做回归测试，也可注明用途后重新回放。使用记录保留 `development_consumed`，文件可以标为 `shared`。
+**按实际能否恢复来处理，不按目录名或扩展名猜。** 同一批整理只需一份清单，已有授权不用重复确认。
 
-- 新数据和模型优先用 `tools/data/resource_fabric.py ingest` 登记。同一内容只分配一个编号。实验目录只保存清单、参数、小型结果和适用范围，视频、张量和权重按编号引用。
-- 旧文件即使不在这六类目录里，也先用[文件索引](asset-management/README.md)登记。`asset_catalog.py discover` 只记录位置、清单、分类和使用状态，不搬动或复制文件。新程序用 `resolve` 指定 `--consumer` 和 `--purpose`，获取路径并记录谁用了它、用来做什么。
+- 只想找东西或节省空间：先查清单。已授权范围内，可直接补索引、整理入口，或对闲置文件原位无损压缩并复核内容。不为分类改动原路径。
+- 要去掉副本或缓存：确认归属、引用、占用和重解析点。已有清理授权且能从保留材料恢复的，按批处理，记录路径、字节数、校验值和恢复办法。用解包文件代替传输包时，先重组整包并核对 SHA-256。同名、同大小或一个可访问的网址都不够。
+- 唯一原件、模型、失败记录、评测证据、仍在使用的文件和其他项目资料默认保留。移走或不可逆删除须有相应明确授权。不能确定的条目先跳过，不阻塞其他项。历史清理记录不是下一批的授权。
 
-新脚本只能写入上述六个顶层目录，再按主题、实验方案和版本分层。`tmp/` 不是“随时可清空”的同义词：任务可能还在使用里面的锁文件、核对记录或迁移路径；清理必须按精确子目录确认所有者和持久化去向。
+旧数据不见了，先查本机 `artifacts.local/cleanup-records/` 和对应任务的 `evidence/` 回执。以最近一次实际校验为准；旧清单的逻辑字节数不等于现在的物理占用。
 
-## 本地构建与编译产物
+## 联接和构建出问题时
 
-- Android/CMake 生成的 module-local `.cxx/` 是机器绑定缓存，必须被 Git 忽略且永不提交。其物理清理属于构建现场操作，需由当前任务所有者确认；不得因为治理优化而默认删除。
-- 仓库根目录不得物理留存 `.obj/.o/.lib/.a/.exp/.dll/.so/.pdb/.ilk` 等编译器或链接器输出。它们即使被 `.gitignore` 匹配，也必须迁入明确命名的 `artifacts.local/work/<task>/` 目录，并在迁移时保留原路径、字节数和 SHA-256 回执。
-- `scripts/check_repo_hygiene.ps1` 会拒绝任何出现在变更面的 `.cxx/` 路径，也会扫描根目录中已被忽略的上述 native 产物；单纯增加忽略规则不构成治理完成。
+主力机应显示 `Junction` → `F:\ba-data\blindassist-artifacts-20260805`。报告容量时给出逻辑入口、物理盘和 F 盘可用空间。目标不符只停有关写入，核实后再恢复。副机按[副机说明](operations/WORKER_HANDOFF.md)使用自己的数据盘。
 
-## 现存兼容/待迁移顶层目录
-
-2026-07-28 的记录里还有以下旧目录：
-
-```text
-cache/ caches/ calibration/ camera-source-prescreen-r1/
-counterfactual-capture-smoke/ counterfactual-capture-smoke-v1r2/
-crash-diagnosis/ datasets/ experiments/ gradle-home/ logs/
-r2a1/ r2a2/ r2a3/ r2a4/ synthetic/ tests/ tools/
-```
-
-这些目录可能仍有旧程序或实验在用。不要拿它们当新脚本的默认输出，也不要凭名字判断能否删除：
-
-- 数据、研究结果和复现材料在确认 manifest、引用、hash、证据角色后，分别迁入 `evidence/<domain>/` 或 `work/<domain>/`。
-- 可重新下载的压缩包或原始文件，只有在来源网址、SHA-256、下载和清理记录齐全时才迁入或清理 `downloads/`。
-- `cache/` 与 `caches/` 先逐调用方合并；名称相似不能证明内容可重建。
-- `gradle-home/` 与 `tools/` 应最终迁往 `E:\codex-tools\projects\blindassist\state\` 或 `toolchain\`，但必须先审计本地及未跟踪调用。
-- `r2a1`–`r2a4`、当前 RCLE/SANPO、Bonn/Looming 和任何被 lock/receipt 引用的目录，在协议所有者完成分类前保持原位。
-
-禁止按文件扩展名做批量“保留 JSON、删除其余”清理：大型 JSON 可能是可以重新生成的缓存，小型二进制也可能是唯一证据。只按明确授权且有复现记录的具体目录或清单条目清理。
-
-## 兼容入口
-
-为避免一次性破坏已有脚本和历史命令，迁移阶段保留下列目录 junction：
-
-```text
-test-artifacts.local -> artifacts.local/evidence
-.downloads           -> artifacts.local/downloads
-work                 -> artifacts.local/work
-tmp                  -> artifacts.local/tmp
-.pytest_cache         -> artifacts.local/cache/pytest
-.ruff_cache           -> artifacts.local/cache/ruff
-.python311            -> artifacts.local/runtime/legacy-python311
-.venv-export          -> artifacts.local/runtime/venv-export
-.venv-export312       -> artifacts.local/runtime/venv-export312
-python311-local       -> artifacts.local/runtime/python311-local
-captures              -> artifacts.local/evidence/captures
-output                -> artifacts.local/work/output
-E:\linnan\CARLA       -> artifacts.local/runtime/carla-asset-library
-E:\linnan\artifacts.local -> artifacts.local/legacy/outer-workspace-artifacts
-E:\linnan\tmp         -> artifacts.local/tmp/outer-workspace
-```
-
-新脚本和新文档必须直接使用 `artifacts.local/`。旧入口将在对应脚本完成分批迁移和验证后移除。
-
-## evidence 目录职责
-
-- `datasets/`：评测集、manifest、标签、QA 预览和来源证明。
-- `device-regression/`：真机安装、启动、截图、性能和 summary 证据。
-- `detector-benchmark/`：本机检测器 smoke benchmark。
-- `detector-ab-device-benchmark/`：同设备检测器 A/B 证据。
-- `depth-fusion-benchmark/`：深度融合候选证据。
-- `sanpo-*`：SANPO 数据、训练、门禁和 benchmark 证据。
-- `legacy/`：历史迁移和早期备份，只用于追溯。
-
-## 工具与状态不属于产物
-
-JDK、Android SDK、Python 运行时和构建缓存位于：
-
-```text
-E:\codex-tools\projects\blindassist\toolchain\
-E:\codex-tools\projects\blindassist\state\
-```
-
-仓库内 `.jdk`、`.android-sdk` 等旧路径在迁移期是 junction，不是工具的真实存储位置。`.python311` 暂保留原位；导出环境需要时应在 `E:\codex-tools` 重建，不应把虚拟环境重新提交或长期复制到仓库。
-
-## 2026-07-26 可重建 payload 清理记录
-
-因 E 盘容量不足，对 `E:\linnan\linnan` 做了两轮限定清理。以下是当时的历史收据，不表示这些路径在未来任意时刻仍可按同样方式清理：
-
-- 第一轮清空 `artifacts.local/tmp`，删除两个导出虚拟环境、仓库内 Gradle 缓存、benchmark/实验构建产物、Python 安装包，以及 `ustrf-r12d` 和旧 `ustrf-sensor-replay-r2` 下载缓存；目标逻辑大小约 `23.38 GiB`。
-- 第二轮只在已结束或已收口的 A/B 级实验目录中删除可重新下载或重建的 archive、bag、视频、图像帧、点云、模型和 APK 等 payload，共 `160,571` 个文件、逻辑大小 `78.718 GiB`，删除失败数为 `0`。
-- 两轮操作后 E 盘可用空间由约 `8.89 GiB` 增至 `91.89 GiB`。
-
-清理保留了 Markdown、JSON/JSONL、CSV、YAML、TXT、SHA/hash、manifest、receipt、ledger、脚本和 handoff。`sanpo-v4-real-canonical-r3-20260713`、Bonn/Looming R1、当前 RCLE 工作及 `artifacts.local/work/codex-handoffs/INDEX.md` 未删除。后续复现必须按保留的 URL、hash、manifest、receipt、ledger 和脚本重新下载或重建 payload，不应假定历史本地路径仍含原始数据。
-
-## 维护规则
-
-- 不提交 `artifacts.local/` 下的原图、数据集、日志、模型源文件或设备证据。
-- 新脚本不得在仓库根目录创建新的数据、模型、下载或临时目录。
-- `scripts/check_repo_hygiene.ps1` 在 Windows 本机检查 canonical artifact root、CARLA、兼容别名和所有已登记 worktree；实体目录或逃逸到 artifact volume 之外的 reparse target 会直接失败。
-- 文档引用本地证据时使用 `artifacts.local/evidence/...`。
-- 正式 APK 仍按 [APK_ARCHIVE.md](APK_ARCHIVE.md) 归档，不放入本目录充当发布物。
-- 清理前确认不存在唯一验证证据；目录迁移应先核对文件数量和失败数。
-- 删除前再次检查活动进程、任务 handoff、tracked/local 引用、manifest/receipt 与目标绝对路径；只删除明确命名且可恢复的范围。
-- 清理可重新下载的大文件时，至少保留来源网址、SHA-256、文件清单、下载回执、使用记录、执行脚本、结果摘要和清理记录。
+- 外层 CARLA 入口指向 `artifacts.local/runtime/carla-asset-library/`；外层产物和临时入口分别指向 `legacy/outer-workspace-artifacts/` 和 `tmp/outer-workspace/`。登记过的 worktree 用独立联接指向 `artifacts.local/worktrees/<worktree>/`。调整后运行 `pwsh -NoProfile -File scripts/check_repo_hygiene.ps1`。
+- JDK、SDK 等共享工具在 `E:\codex-tools\projects\blindassist\`。模块 `.cxx/` 是机器绑定的构建缓存，不提交，也不顺手清空。根目录不能留 native 编译产物；确需迁移时保留原路径、长度和 SHA-256。
+- [旧入口完整映射与 7 月清理记录](https://github.com/violetljj/blind-assist/blob/0ae97d147a65efa64a6e9c8d390ec9d60720c297/docs/LOCAL_ARTIFACTS.md)仅供追溯。

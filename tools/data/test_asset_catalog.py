@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,7 +32,8 @@ def rule(kind: str, asset_class: str, *, exclude_children: list[str] | None = No
 
 class AssetCatalogTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.temporary = tempfile.TemporaryDirectory(prefix="blindassist-asset-catalog-")
+        # Leave room for the SHA-256 lifecycle path under the Windows artifact root.
+        self.temporary = tempfile.TemporaryDirectory(prefix="ba-ac-")
         self.root = Path(self.temporary.name)
         self.artifacts = self.root / "artifacts.local"
         self.database = (
@@ -112,6 +114,88 @@ class AssetCatalogTest(unittest.TestCase):
             "--repo-root",
             str(self.root),
         )
+
+    def test_find_without_catalog_does_not_create_or_migrate(self) -> None:
+        args = ("find", "--json", "--policy", str(self.policy))
+        self.assertEqual("missing", self.run_catalog(*args)["catalog"])
+        self.assertFalse(self.artifacts.exists())
+        (self.artifacts / "models" / "Depth").mkdir(parents=True)
+        result = self.run_catalog(*args, "depth")
+        self.assertEqual("no_catalog", result["matches"][0]["reason"])
+        self.assertFalse(self.database.parent.exists())
+        self.assertIn("Dynamic root", self.run_catalog_failure(*args, "--root", "runtime"))
+        with patch.object(catalog.os, "scandir", side_effect=PermissionError("denied")):
+            self.assertIn("denied", self.run_catalog_failure(*args))
+
+    def test_verify_does_not_follow_retired_paths(self) -> None:
+        folder = self.artifacts / "models" / "retired"
+        folder.mkdir(parents=True)
+        (folder / "config.json").write_text("{}", encoding="utf-8")
+        self.discover()
+        folder.rename(folder.with_name("elsewhere"))
+        self.assertIn("missing present asset", self.run_catalog_failure("verify"))
+        with contextlib.closing(sqlite3.connect(self.database)) as db:
+            for state in ("excluded_by_policy", "missing"):
+                db.execute("UPDATE assets SET state=? WHERE locator='models/retired'", (state,))
+                db.commit()
+                with patch.object(catalog, "path_for_locator", side_effect=AssertionError):
+                    self.assertEqual("PASS", self.run_catalog("verify", "--deep")["status"])
+
+    def test_find_compares_direct_children_and_keeps_catalog_read_only(self) -> None:
+        for name in ("old", "new", "bundle", "link", "returned", "resource-store"):
+            (self.artifacts / "models" / name).mkdir(parents=True)
+        self.database.parent.mkdir(parents=True)
+        connection = sqlite3.connect(self.database)
+        try:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("CREATE TABLE assets(locator, state, claim_ceiling, last_seen_at)")
+            connection.executemany(
+                "INSERT INTO assets VALUES(?, ?, '', '2026-09-24')",
+                [
+                    ("models/old", "present"),
+                    ("models/gone", "present"),
+                    ("models/returned", "missing"),
+                    ("models/bundle/part", "present"),
+                    ("models/link", "present"),
+                ],
+            )
+            connection.commit()
+            args = ("find", "--json", "--policy", str(self.policy), "--root", "models")
+            self.assertIn("WAL", self.run_catalog_failure(*args))
+        finally:
+            connection.close()
+        before = self.database.read_bytes()
+        with patch.object(catalog, "is_reparse_point", lambda path: path.name == "link"):
+            result = self.run_catalog(*args)
+            limited = self.run_catalog(*args, "MODELS", "--limit", "1")
+        self.assertEqual("2026-09-24", result["latest_seen_at"])
+        self.assertEqual(7, limited["total"])
+        self.assertEqual(1, len(limited["matches"]))
+        self.assertEqual(
+            dict(root_present=True, registered=1, unregistered=1, mismatch=2, unchecked=1, skipped=2),
+            result["coverage"]["models"],
+        )
+        self.assertEqual(
+            {"alias", "policy", "nested_records", "not_on_disk", "catalog:missing", ""},
+            {item["reason"] for item in result["matches"]},
+        )
+        self.assertEqual(before, self.database.read_bytes())
+        self.assertEqual([self.database], list(self.database.parent.iterdir()))
+
+    def test_work_is_searchable_but_not_a_registration_queue(self) -> None:
+        (self.artifacts / "models" / "depth").mkdir(parents=True)
+        self.discover()
+        with contextlib.closing(sqlite3.connect(self.database)) as db:
+            db.execute("UPDATE assets SET claim_ceiling='RECEIPT_ONLY_NO_LOCAL_WEIGHTS'")
+            db.commit()
+        (self.artifacts / "work" / "depth-demo" / "depth-nested").mkdir(parents=True)
+        args = ("find", "--json", "--policy", str(self.policy))
+        self.assertNotIn("work", self.run_catalog(*args)["coverage"])
+        result = self.run_catalog(*args, "DEPTH")
+        self.assertEqual(["registered", "working"], [row["status"] for row in result["matches"]])
+        self.assertEqual("receipt_only", result["matches"][0]["reason"])
+        self.assertEqual(0, result["coverage"]["work"]["unregistered"])
+        self.assertEqual(1, self.run_catalog(*args, "--root", "work")["total"])
 
     def configure_authority_policy(self) -> None:
         policy = json.loads(self.policy.read_text(encoding="utf-8"))

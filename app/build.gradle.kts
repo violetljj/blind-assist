@@ -20,6 +20,13 @@ val hasReleaseSigningProperties = listOf("storeFile", "storePassword", "keyAlias
 val qnnLegacyPackaging = providers.gradleProperty("qnnLegacyPackaging")
     .map(String::toBoolean)
     .orElse(false)
+// Some cross-device benchmarks extract their HTP libraries from the target APK.
+val fullQnnRuntime = providers.gradleProperty("fullQnnRuntime")
+    .map(String::toBooleanStrict)
+    .orElse(qnnLegacyPackaging)
+val demoArm64Only = providers.gradleProperty("demoArm64Only")
+    .map(String::toBooleanStrict)
+    .orElse(false)
 // Optional local research runtime. No SDK/model download and no default assist routing.
 val dav2QairtRoot = providers.gradleProperty("qairtRoot")
     .orElse(providers.environmentVariable("QAIRT_ROOT"))
@@ -105,6 +112,7 @@ android {
         // debuggable, so ART AOT-compiles the app instead of running hot Kotlin loops under JIT.
         create("demo") {
             initWith(getByName("debug"))
+            if (demoArm64Only.get()) ndk.abiFilters += "arm64-v8a"
             isDebuggable = false
             isJniDebuggable = false
             signingConfig = signingConfigs.getByName("debug")
@@ -168,9 +176,28 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = qnnLegacyPackaging.get()
+            // ProductionDetectorRoutePolicy only probes SM8650. QnnHtpSkelInstaller
+            // and EgoGeom both load v75. Leave all Android CPU ABIs intact.
+            if (!fullQnnRuntime.get()) {
+                for (version in listOf(68, 69, 73, 79, 81)) {
+                    excludes += "**/libQnnHtpV${version}Skel.so"
+                    excludes += "**/libQnnHtpV${version}Stub.so"
+                }
+            }
         }
     }
 
+}
+
+// Incremental ZIP updates can leave large holes where removed .so files used to be.
+// Repack only the affected APK when its native library selection changes.
+androidComponents.onVariants { variant ->
+    val packageTask = "package${variant.name.replaceFirstChar(Char::uppercaseChar)}"
+    val isDemo = variant.buildType == "demo"
+    tasks.matching { it.name == packageTask }.configureEach {
+        inputs.property("fullQnnRuntime", fullQnnRuntime)
+        if (isDemo) inputs.property("demoArm64Only", demoArm64Only)
+    }
 }
 
 kotlin {

@@ -23,7 +23,7 @@ pwsh -NoProfile -File tools/ba.ps1 doctor android
 | `run` | `research-ue` | 运行 UE 复用任务；可用 `-RunSpec` 指定运行规格 |
 | `smoke` | `research-dtr-r0`、`research-l10-r0` | 分别运行路线测试或 25 episode 基准 |
 | `materialize` | `research-dtr-r0` | 用 `-CanaryManifest` 和 `-CanaryOutput` 生成真实输入适配结果 |
-| `assets` | `base` | 增量同步资产目录；`-- --full` 执行全量发现 |
+| `assets` | `base` | 同步共享索引；`--path 路径` 补登指定资产，`--full` 全量发现。只查不改用 `python tools/data/asset_catalog.py find 关键词` |
 | `clean` | `export` | **删除导出环境**，不是清理某次导出的文件 |
 
 要看实验用了哪些数据、怎么算分、能说明什么，分别看

@@ -27,6 +27,21 @@
 这两种包都不是生产签名包。真正的 `assembleRelease` 或 `bundleRelease` 需要在本机配置 `keystore.properties`；
 密钥和密码不要提交。签名与版本配置见 [app/build.gradle.kts](../app/build.gradle.kts)。
 
+**只给 arm64-v8a 手机演示融合？** 在装好本地 QAIRT SDK 的机器上可构建更小的单架构包：
+
+```powershell
+pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDemo -PenableDav2Snpe=true -PdemoArm64Only=true
+```
+
+只影响主应用的 Demo 包，仍输出到 `demo/app-demo.apk`。这不会改用旧式 JNI 解压，模型仍需[单独安装](HARDWARE_OBSTACLE_DEMO.md#安装融合模型)。
+不确定设备架构、要给模拟器用或要恢复通用包时，去掉 `-PdemoArm64Only=true` 重新构建。
+
+主应用默认只带 QNN HTP 的 v75 配套库，不裁 Android ABI。[目标检测器](../core/vision/src/main/java/com/linnan/blindassist/vision/ProductionDetectorRoutePolicy.kt)
+只在 SM8650、arm64 且 FP16 能力检查通过时尝试 QNN，其他设备仍走 CPU。EgoGeom 调试页也只加载 v75。
+跨芯片做旧版基准测试时，如果测试要从主 APK 提取其他版本的库，构建目标包时加 `-PfullQnnRuntime=true`，
+例如 `pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDebug -PfullQnnRuntime=true`。
+旧的 `-PqnnLegacyPackaging=true` 也默认保留全套库。打入更多库不会扩大主应用自动选择 QNN 的范围。
+
 ## 校验交付文件
 
 先看 `git status --short`，确认构建时有哪些改动。以下以普通克隆的调试包为例，演示包或外置目录请替换 `$apk`。

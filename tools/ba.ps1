@@ -438,9 +438,10 @@ function Invoke-Assets {
     if ($Profile -ne 'base') {
         Stop-Ba 'BA_USAGE' 'asset maintenance uses the base profile' 'tools/ba.ps1 assets base'
     }
-    $pythonCommand = Get-Command 'blindassist-python.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
+    # The catalog only needs the standard library, not the optional export venv.
+    $pythonCommand = Get-Command 'python' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $pythonCommand) {
-        $pythonCommand = Get-Command 'python' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $pythonCommand = Get-Command 'blindassist-python.cmd' -ErrorAction SilentlyContinue | Select-Object -First 1
     }
     if (-not $pythonCommand) {
         Stop-Ba 'BA_ENV_PYTHON_MISSING' 'Python is unavailable for asset maintenance' 'install Python 3.11+ or add it to PATH'
@@ -448,23 +449,19 @@ function Invoke-Assets {
     $catalog = Join-Path $RepoRoot 'tools/data/asset_catalog.py'
     $artifactRoot = Join-Path $RepoRoot 'artifacts.local'
     $policy = Join-Path $RepoRoot 'data/asset-management-policy.json'
-    $full = @($Arguments | Where-Object { $_ -eq '--full' }).Count -gt 0
-    $catalogArguments = if ($full) {
-        @(
-            'discover',
-            '--artifact-root', $artifactRoot,
-            '--policy', $policy,
-            '--repo-root', $RepoRoot
-        )
-    } else {
-        @(
-            'reconcile',
-            '--artifact-root', $artifactRoot,
-            '--policy', $policy,
-            '--repo-root', $RepoRoot
-        )
+    $action = 'reconcile'
+    if ($Arguments.Count -eq 1 -and $Arguments[0] -ceq '--full') {
+        $action = 'discover'
+        $Arguments = @()
     }
-    Invoke-NativeChecked $pythonCommand.Source (@($catalog) + $catalogArguments)
+    for ($i = 0; $i -lt $Arguments.Count; $i += 2) {
+        if ($Arguments[$i] -cne '--path' -or [string]::IsNullOrWhiteSpace($Arguments[$i + 1]) -or
+            $Arguments[$i + 1].StartsWith('-')) {
+            Stop-Ba 'BA_USAGE' 'expected --full or repeated --path <asset>' 'pwsh -File tools/ba.ps1 assets base --path artifacts.local/models/<name>'
+        }
+    }
+    $catalogArguments = @($catalog, $action, '--artifact-root', $artifactRoot, '--policy', $policy, '--repo-root', $RepoRoot)
+    Invoke-NativeChecked $pythonCommand.Source ($catalogArguments + [string[]]$Arguments)
 }
 
 function Invoke-Clean {

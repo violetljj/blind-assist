@@ -7,7 +7,7 @@ Write-Host 'Project structure smoke test passed.'
 # Exercise the actual checker and its exit code in an isolated minimal checkout.
 # Never inflate the user's live current documents to test budget enforcement.
 $repoRoot = (& git rev-parse --show-toplevel).Trim()
-$artifactRoot = Join-Path $repoRoot 'artifacts.local'
+$artifactRoot = Join-Path $repoRoot 'artifacts.local/tmp'
 $fixture = Join-Path $artifactRoot ('structure-budget-test-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $fixture
 $fixture = (Resolve-Path -LiteralPath $fixture).Path
@@ -20,6 +20,9 @@ try {
         'research/active/dtr-r0/CURRENT.md', 'research/active/l10-r0/README.md',
         'research/active/l10-r0/CURRENT.md', 'research/active/hardware-bringup/README.md',
         'research/active/hardware-bringup/CURRENT.md',
+        'research/active/egoclear-v0/README.md', 'research/active/egoclear-v0/CURRENT.md',
+        'research/active/egogeom-omni-v0/README.md', 'research/active/egogeom-omni-v0/CURRENT.md',
+        'research/active/walk-alert-r0/CURRENT.md', 'docs/operations/CLOUD_COMPUTE_COLABM.md',
         'research/active/l10-r0/l10_r0.py', 'research/active/l10-r0/benchmark.py',
         'research/active/l10-r0/artvideo_replay.py', 'research/active/dtr-r0/pyproject.toml',
         'research/active/dtr-r0/dtr_r0.py', 'research/active/dtr-r0/real_observation_adapter.py',
@@ -38,8 +41,9 @@ try {
     & git -c core.hideDotFiles=false init --quiet --template= $fixture
     if ($LASTEXITCODE -ne 0) { throw 'Could not initialize structure fixture.' }
     # Only route names are read from the index; no commits or user identity needed.
-    foreach ($route in @('dtr-r0', 'hardware-bringup', 'l10-r0')) {
-        & git -C $fixture update-index --add --cacheinfo "100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,research/active/$route/CURRENT.md"
+    # Index placeholders only: writing loose objects leaves read-only files on Windows.
+    foreach ($route in Get-ChildItem -LiteralPath (Join-Path $fixture 'research/active') -Directory) {
+        & git -C $fixture update-index --add --cacheinfo "100644,e69de29bb2d1d6434b8b29ae775ad8c2e48c5391,research/active/$($route.Name)/CURRENT.md"
         if ($LASTEXITCODE -ne 0) { throw 'Could not index structure fixture routes.' }
     }
     Push-Location $fixture

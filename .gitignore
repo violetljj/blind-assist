@@ -22,7 +22,6 @@ build/
 output/
 local.properties
 config/local.toml
-.venv-export/
 research/active/grail-r1cl/.venv/
 keystore.properties
 *.jks
@@ -40,6 +39,17 @@ tmp/
 *.zip
 *.pptx
 *.npy
+# Local research exports and device transfer bundles belong in artifacts.local/.
+/research/**/*.npz
+/research/**/*.tar
+/research/**/*.tar.gz
+/research/**/*.raw
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.dlc
 # Root-native compiler/linker outputs are local build artifacts. Repository
 # hygiene still reports them if physically present so they can be moved under
 # artifacts.local/ instead of silently accumulating at the root.

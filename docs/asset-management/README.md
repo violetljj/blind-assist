@@ -1,10 +1,22 @@
 # 怎么查已有的数据和模型？
 
-先查本机清单，别急着再下载一份。清单记录文件在哪儿、哪些实验用过、还可以拿来做什么。**“文件还在”和“能拿来做一次全新的测试”是两个问题。**
+先查本机目录，再查总账。新下载的文件可能还没入账，旧账上的路径也可能已经失效。**“文件还在”和“能拿来做一次全新的测试”是两个问题。**
+
+```powershell
+python tools/data/asset_catalog.py find unidepth
+python tools/data/asset_catalog.py find --root datasets
+```
+
+`find` 默认汇总 `datasets`、`models`、`downloads`、`evidence` 的直接子项。带关键词还会找 `work` 下的工作目录，例如 `find egogeom`。用 `--root work` 可单独查。按路径匹配，不分大小写，不打开载荷，不建库或改账。列表默认最多 50 项，可加 `--limit 100` 或 `--json`。汇总不随关键词变化。
+
+- **已登记**：同名路径在账上标为存在，没核验内容。表头时间是全账最近一条记录，不能当作全盘扫描时间。
+- **`receipt_only`**：上次登记时只有凭据或清单，不是已安装的权重。**`working`**：工作区里的临时或派生文件，只列位置，不算缺账。
+- **未登记**：目录里有，总账里没找到。**账实不符**：登记状态与路径现状不同。
+- **未核对**：没有总账，或只有更深层的登记。别名和策略排除的路径单列为**跳过**，不算缺账。读库失败或 WAL 仍有数据时会报错，等写入方关闭后再查，不要删日志。
 
 | 想做什么 | 从哪里开始 |
 | --- | --- |
-| 找以前下载过的数据 | 在仓库根目录运行 `python tools/data/asset_catalog.py list --root datasets --state present --limit 50`。这只列出已登记的前 50 项。 |
+| 查看历史登记详情 | `python tools/data/asset_catalog.py list --root datasets --state present --limit 50`。只列账上前 50 项，不查磁盘。 |
 | 找 UE 场景和采集数据 | [按任务选数据](UE_REUSE.md) |
 | 让新实验读取一份旧数据 | [按编号取路径并登记用途](#统一解析与自动消费记录) |
 | 判断两个文件是否相同 | [对比内容校验值](#内容校验与重复识别)，不能只比名称、大小和修改时间。 |
@@ -73,8 +85,9 @@ gradle-home/ tools/ vendor/ logs/ failed_runs/ crash-diagnosis/ transfer/
 
 ### CARLA 与 SEVN 的真实语义资产
 
-- `datasets/sevn` 是 `F:\ba-data\SEVN` 六个上游文件的同卷 NTFS hardlink 规范入口，
-  共 `29,684,140,135` 逻辑字节；旧程序仍能使用原路径，不需要复制一份文件。
+- `datasets/sevn` 最初用同卷 NTFS 硬链接接入六个上游文件，共 `29,684,140,135` 逻辑字节。
+  2026-09-24 清理时已移去两份图像载荷。目录仍在不代表能回放；恢复方法见本地
+  `datasets/sevn/PAYLOAD_REMOVED_20260924.md`，不要把缺失文件误判成评测失败。
 - 这六个文件不是一个模糊“数据集”：`coord.hdf5` 是 4,988 帧本地 ORB-SLAM2 位姿，
   `graph.pkl` 是同一批 frame id 的 4,988 节点/6,366 边连通人行道图，
   `images.hdf5` 是 `4,988 x 84 x 224 x 3` 低分辨率全景，
@@ -130,16 +143,17 @@ pwsh -NoProfile -File tools\ba.ps1 run research-l10-r0 `
 
 如果结果中有 `asset_lifecycle.hard_cases`，系统会把筛选条件和文件引用加入难例库。命令失败也会留下记录，但不会把执行错误算成模型判断错误。
 
-日常只更新共享文件索引和报告，不重扫所有文件：
+下列命令会写入总账。日常只同步共享索引、生成报告并核对已登记路径；不自动发现新目录。补登一个已核实来源和归属的目录时，换成实际路径，可重复传入 `--path`。即使指定单个文件，也会登记它所属的整个资产单元：
 
 ```powershell
 pwsh -NoProfile -File tools\ba.ps1 assets base
+pwsh -NoProfile -File tools\ba.ps1 assets base --path artifacts.local/models/my-model
 ```
 
-只有接入一批外部遗留资产或做迁移里程碑时才执行全量发现：
+只有接入一批外部遗留资产或做迁移里程碑时才执行全量发现。它会改写缺失状态，不会自动刷新报告。PowerShell 里直接运行 `.\tools\ba.ps1 assets base -- --full` 也可以；用 `pwsh -File` 时不要多写中间的 `--`：
 
 ```powershell
-pwsh -NoProfile -File tools\ba.ps1 assets base -- --full
+pwsh -NoProfile -File tools\ba.ps1 assets base --full
 ```
 
 `scripts/check_repo_hygiene.ps1` 会阻止官方 DTR/L10 入口绕过 lifecycle runtime。
@@ -336,4 +350,4 @@ E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py register `
 4. 记录失败、难例和缺失的证据时，保留选样条件和原文件引用，不复制媒体。
 5. 记录每份输出用了哪些输入、处理方法、代码、配置和模型版本。
 6. 实验目录只保存清单、参数、小型结果以及结果的适用范围。
-7. 删除、移动和去重都要另行明确授权，且要说清具体对象。总账报告本身不会清理文件。
+7. 整理按[可恢复性和授权范围](../LOCAL_ARTIFACTS.md#怎么瘦身)处理，不把缺账或重名当作删除依据。

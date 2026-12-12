@@ -127,11 +127,10 @@ def atomic_write_text(path: Path, value: str) -> None:
     os.replace(temporary, path)
 
 
-def is_reparse_point(path: Path) -> bool:
-    info = path.lstat()
+def is_reparse_point(path: Path | os.DirEntry[str]) -> bool:
+    info = path.stat(follow_symlinks=False)
     marker = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    attributes = getattr(info, "st_file_attributes", 0)
-    return path.is_symlink() or bool(attributes & marker)
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & marker)
 
 
 def normalize_locator(value: str) -> str:
@@ -571,7 +570,7 @@ def scan_asset(path: Path) -> dict[str, Any]:
             for child in reversed(children):
                 child_path = Path(child.path)
                 try:
-                    if is_reparse_point(child_path):
+                    if is_reparse_point(child):
                         reparse_skipped += 1
                         continue
                     if child.is_dir(follow_symlinks=False):
@@ -2417,6 +2416,142 @@ def references_command(args: argparse.Namespace) -> dict[str, Any]:
         connection.close()
 
 
+def read_asset_index(database: Path) -> tuple[str | None, list[tuple[str, str, str]] | None]:
+    """Never run migrations or create SQLite sidecars for a lookup."""
+    try:
+        header = database.open("rb")
+    except FileNotFoundError:
+        return None, None
+    with header:
+        wal_mode = header.read(20)[18:20] == b"\x02\x02"
+
+    def snapshot() -> tuple[int, int, int]:
+        info = database.stat()
+        if wal_mode:
+            # immutable=1 avoids creating -wal/-shm but ignores uncheckpointed pages.
+            try:
+                wal_size = Path(f"{database}-wal").stat().st_size
+            except FileNotFoundError:
+                wal_size = 0
+            if wal_size:
+                raise CatalogError("Catalog has a nonempty WAL; retry after writers close")
+        return info.st_ino, info.st_size, info.st_mtime_ns
+
+    before = snapshot()
+    uri = database.as_uri() + ("?mode=ro&immutable=1" if wal_mode else "?mode=ro")
+    connection = sqlite3.connect(uri, uri=True, timeout=1)
+    try:
+        rows = connection.execute("SELECT locator, state, claim_ceiling, last_seen_at FROM assets").fetchall()
+    finally:
+        connection.close()
+    if snapshot() != before:
+        raise CatalogError("Catalog changed during lookup; retry")
+    return max((row[3] for row in rows), default=None), [row[:3] for row in rows]
+
+
+def find_command(args: argparse.Namespace) -> dict[str, Any]:
+    """Match direct children without opening payloads or trusting stale catalog presence."""
+    if args.limit < 1:
+        raise CatalogError("--limit must be positive")
+    policy = load_policy(args.policy)
+    roots = [args.root] if args.root else ["datasets", "models", "downloads", "evidence"]
+    if args.keyword and not args.root:
+        roots.append("work")
+    try:
+        with os.scandir(args.artifact_root) as entries:
+            top = {entry.name: Path(entry.path) for entry in entries}
+    except FileNotFoundError:
+        top = {}
+    latest, index = read_asset_index(args.database)
+    direct: dict[str, dict[str, str]] = defaultdict(dict)
+    nested = set()
+    receipt_only = set()
+    for locator, state, ceiling in index or []:
+        if ceiling == "RECEIPT_ONLY_NO_LOCAL_WEIGHTS":
+            receipt_only.add(locator)
+        parts = locator.split("/", 2)
+        if len(parts) == 2:
+            direct[parts[0]][parts[1]] = state
+        elif len(parts) == 3:
+            nested.add("/".join(parts[:2]))
+
+    matches = []
+    coverage = {}
+    for root in roots:
+        working = root == "work"
+        if not working and root.casefold() in {key.casefold() for key in policy.get("excluded_roots", {})}:
+            raise CatalogError(f"Dynamic root is outside direct-child search: {root}")
+        rules = policy.get("roots", {})
+        if args.root and not working and root not in top and root not in rules and root not in direct:
+            raise CatalogError(f"Unknown asset root: {root}")
+        rule = rules.get(root, policy["fallback"])
+        excluded = {name.casefold() for name in rule.get("exclude_children", [])}
+        children = {}
+        path = top.get(root)
+        if path is not None:
+            if is_reparse_point(path):
+                raise CatalogError(f"Refusing to follow root alias: {root}")
+            with os.scandir(path) as entries:
+                children = {entry.name: entry for entry in entries}
+        coverage[root] = dict(
+            root_present=path is not None, registered=0, unregistered=0, mismatch=0, unchecked=0, skipped=0
+        )
+        # Work directories are live locations, not missing registrations.
+        if working:
+            coverage[root]["working"] = 0
+        names = children.keys() if working else children.keys() | direct[root].keys()
+        for name in sorted(names, key=str.casefold):
+            locator = f"{root}/{name}"
+            state = direct[root].get(name)
+            if name.casefold() in excluded:
+                status, reason = "skipped", "policy"
+            elif name not in children:
+                if state != "present":
+                    continue
+                status, reason = "mismatch", "not_on_disk"
+            elif is_reparse_point(children[name]):
+                status, reason = "skipped", "alias"
+            elif working:
+                status, reason = "working", ""
+            elif index is None:
+                status, reason = "unchecked", "no_catalog"
+            elif state == "present":
+                status, reason = "registered", "receipt_only" if locator in receipt_only else ""
+            elif state is not None:
+                status, reason = "mismatch", f"catalog:{state}"
+            elif locator in nested:
+                status, reason = "unchecked", "nested_records"
+            else:
+                status, reason = "unregistered", ""
+            coverage[root][status] += 1
+            if args.keyword.casefold() in locator.casefold():
+                matches.append({"locator": locator, "status": status, "reason": reason})
+    return {
+        "catalog": "missing" if index is None else "available",
+        "latest_seen_at": latest,
+        "coverage": coverage,
+        "total": len(matches),
+        "matches": matches[:args.limit],
+    }
+
+
+def print_asset_matches(result: dict[str, Any], details: bool) -> None:
+    stamp = result["latest_seen_at"] or ("缺少总账，未建库" if result["catalog"] == "missing" else "空账")
+    print(f"总账最近一条登记：{stamp}　仅核对直接子项名称，不验内容。")
+    print("目录                  已登记  未登记  账实不符  未核对  跳过")
+    for root, row in result["coverage"].items():
+        label = root if row["root_present"] else f"{root} (missing)"
+        if "working" in row:
+            print(f"{label}: {row['working']} 个工作项，不计缺账；跳过 {row['skipped']} 项")
+            continue
+        print(f"{label:<21} {row['registered']:>5} {row['unregistered']:>7}"
+              f" {row['mismatch']:>9} {row['unchecked']:>7} {row['skipped']:>5}")
+    if details:
+        print(f"匹配 {result['total']} 项，显示 {len(result['matches'])} 项：")
+        for item in result["matches"]:
+            print(f"{item['status']:<13} {item['locator']} {item['reason']}".rstrip())
+
+
 def list_command(args: argparse.Namespace) -> dict[str, Any]:
     connection = open_catalog(args.database.resolve())
     try:
@@ -3722,6 +3857,11 @@ def verify_command(args: argparse.Namespace) -> dict[str, Any]:
                     errors.append(
                         f"invalid storage status {asset['locator']}: {asset['storage_status']}"
                     )
+                # Historical locators can now be aliases to external cold storage.
+                # Validate their syntax but never traverse them, even in --deep.
+                if asset["state"] in {"missing", "excluded_by_policy"}:
+                    normalize_locator(asset["locator"])
+                    continue
                 path = path_for_locator(asset["locator"], artifact_root)
                 if asset["state"] == "present" and not path.exists():
                     errors.append(f"missing present asset: {asset['locator']}")
@@ -3779,6 +3919,15 @@ def add_catalog_arguments(parser: argparse.ArgumentParser) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    find = subparsers.add_parser("find", help="Search live asset names and compare the read-only catalog")
+    add_catalog_arguments(find)
+    find.add_argument("keyword", nargs="?", default="")
+    find.add_argument("--root", help="One stable root or work; keyword searches include live work names")
+    find.add_argument("--policy", type=Path, default=DEFAULT_POLICY_PATH)
+    find.add_argument("--limit", type=int, default=50)
+    find.add_argument("--json", action="store_true")
+    find.set_defaults(func=find_command)
 
     discover = subparsers.add_parser("discover", help="Zero-copy catalog every stable asset root")
     add_catalog_arguments(discover)
@@ -3964,6 +4113,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         if hasattr(args, "database"):
             if args.database == DEFAULT_ARTIFACT_ROOT / DEFAULT_DATABASE_RELATIVE:
                 args.database = args.artifact_root / DEFAULT_DATABASE_RELATIVE
+                if args.command == "find" and args.database.resolve() != args.database:
+                    raise CatalogError("Refusing to follow an alias in the default catalog path")
             args.database = args.database.resolve()
         if hasattr(args, "output_dir"):
             if args.output_dir == DEFAULT_ARTIFACT_ROOT / DEFAULT_REPORT_RELATIVE:
@@ -3973,9 +4124,14 @@ def main(argv: Iterable[str] | None = None) -> int:
     except (CatalogError, OSError, sqlite3.Error) as exc:
         print(f"ASSET_CATALOG_ERROR: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
+    if args.command == "find" and not args.json:
+        print_asset_matches(result, bool(args.keyword or args.root))
+    else:
+        print(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True))
     return 0
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["find"] and sys.platform == "win32":
+        sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main())

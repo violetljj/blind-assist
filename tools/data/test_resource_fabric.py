@@ -15,7 +15,8 @@ import resource_fabric as fabric  # noqa: E402
 
 class ResourceFabricTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.temporary = tempfile.TemporaryDirectory(prefix="blindassist-resource-fabric-")
+        # Keep room for the content hash and lifecycle receipt on Windows.
+        self.temporary = tempfile.TemporaryDirectory(prefix="ba-rf-")
         self.root = Path(self.temporary.name)
         self.artifacts = self.root / "artifacts.local"
         self.source = self.root / "source.json"

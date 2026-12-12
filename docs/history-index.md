@@ -4,6 +4,8 @@
 
 - 查某个实验停在哪儿：在 [experiments/index.jsonl](../experiments/index.jsonl) 搜名字、提交号或旧路径。
 - 查数据集数量和清单校验值：看 [汇总 CSV](../data/dataset-ledger-summary.csv) 和 [清单说明](../data/dataset-ledger-manifest.json)。完整清单和原始数据不随仓库下载。
+- 2026-08-05 的 [数据缺口](../data/dataset-ledger-20260805/DATASET_GAPS.md) 和 [来源角色冲突](../data/dataset-ledger-20260805/SOURCE_ROLE_CONFLICTS.md) 现在与清单放在一起。旧账里的同名根路径指这两份快照，不代表今天的库存。
+- [2026-08-24 界面检查](assets/ui/design-qa-20260824.md) 随历史界面素材保存。文中的本机截图路径仅作追溯。
 - 查本轮文档整理前的原文：在仓库根目录运行 `git show 064d3435:docs/PROJECT_STATE.md`，把冒号后的路径换成要看的文件。只读，不切分支。
 
 ## SANPO
