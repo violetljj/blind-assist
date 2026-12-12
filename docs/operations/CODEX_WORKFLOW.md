@@ -1,15 +1,13 @@
-# Codex workflow
+# 在 BlindAssist 里用 Codex
 
-1. Read `AGENTS.md`, `docs/PROJECT_STATE.md`, and the single affected route.
-2. Check `git status --short`; when several lines are active, run
-   `pwsh -NoProfile -File scripts/show_worktree_scope.ps1`; preserve unrelated work.
-3. Make one scoped implementation pass.
-4. Run the narrowest check that can falsify the change.
-5. Update `docs/CURRENT_DECISION.md` only when status, claim, stop condition, or
-   next action changed.
-6. Stage only task-owned paths, make one focused commit, and push normally.
-7. Release task-owned processes, worktrees, ports, and temporary resources.
+[仓库约定](../../AGENTS.md)是规则入口。下面是三种任务的起点，不是每次都要跑完的清单。
 
-Use `tools/ba.ps1` for workstation profiles and
-`scripts/run_android_gradle.ps1` for Android. Historical research is read from
-the archive tag only when explicitly required.
+| 要做的事 | 从哪里查 | 什么结果能回答问题 |
+| --- | --- | --- |
+| 修首页提醒 | 从[实际按钮和处理代码](../CODE_MAP.md)追到反馈 | 对照改动前后的同一输入。[真机检查](../DEVICE_REGRESSION.md)确认用户实际听到或感受到什么；只有回放就只报告回放结果。 |
+| 比较提醒策略 | 从[研究决定](../CURRENT_DECISION.md)进入相关路线的 `CURRENT.md` | 对照同一批可评事件，既看迟报、漏报，也看误报代价。按[研究流程](../../research/WORKFLOW.md)记结果，影响决策再更新相应当前页。 |
+| 修指南 | 对照实际入口和[文档约定](../DOCUMENT_GOVERNANCE.md) | 读者能按文中命令或按钮走通，能辨别成功、失败和未验证项。 |
+
+判断项目整体能力时查[项目状态](../PROJECT_STATE.md)；确实需要旧实现或旧结果时，再从[历史索引](../history-index.md)查归档。不要把历史计划当作本次授权。
+
+提交前核对暂存差异和待推提交，已暂存的不一定属于本任务。只交付本任务的变更，按当前工作区授权核实远端结果。退出时释放本任务不再需要的进程、端口、算力和临时资源，保留原始证据。
