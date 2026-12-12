@@ -15,7 +15,7 @@ Chinese or English are welcome.
   from the pull request.
 - Research results never receive default-App, deployment, or safety authority
   merely because their code is merged. Promotion uses the separate gates in
-  [docs/RESEARCH_GOVERNANCE.md](docs/RESEARCH_GOVERNANCE.md).
+  [research rules](docs/formal/RESEARCH_GOVERNANCE.md).
 
 The maintainer makes the final merge and release decision. Rejections should be
 explained in terms of scope, evidence, maintenance cost, privacy, licensing, or

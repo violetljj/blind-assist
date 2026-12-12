@@ -1,6 +1,8 @@
 # Cane-complementary forward obstacle awareness and DTR history
 
-Current goal: **盲杖互补的类别无关前视障碍感知**. Prioritize walls and large
+**Historical experiments.** See [the DTR summary](CURRENT.md) for what we kept and [current research decisions](../../../docs/CURRENT_DECISION.md) for work in progress. “Current” below refers to the date of each entry.
+
+Research goal: **盲杖互补的类别无关前视障碍感知**. Prioritize walls and large
 forward obstructions, body/head and suspended hazards, then multi-height poles.
 Ultra-low obstacles remain secondary; knee-height hazards are not discarded.
 The wearer chooses movement. Coarse range, direction, missed/false alerts and
@@ -1217,22 +1219,22 @@ or a [Dynamic Lambda-Field](https://arxiv.org/abs/2103.04795).
 
 ## Reproduce
 
-From the repository root, after placing the already documented native inputs:
+These commands show how the original results were produced. Replace the quoted placeholders with the matching inputs before use. Work in a fresh output directory and update dependent paths together; do not overwrite the archived results.
 
 ```powershell
 python research/active/dtr-r0/thor_magni_native_ceiling.py `
-  --manifest-dir <thor-manifest-dir> --include-r3 `
+  --manifest-dir '<thor-manifest-dir>' --include-r3 `
   --output artifacts.local/evidence/dtr-r3/thor-magni/result.json
 
 python research/active/dtr-r0/jrdb_native_ceiling.py `
-  --labels-zip <jrdb-test-labels.zip> `
-  --timestamps-zip <jrdb-test-timestamps.zip> --include-r3 `
+  --labels-zip '<jrdb-test-labels.zip>' `
+  --timestamps-zip '<jrdb-test-timestamps.zip>' --include-r3 `
   --output artifacts.local/evidence/dtr-r3/jrdb-test/result.json
 
 python research/active/dtr-r0/coda_native_ceiling.py `
-  --sequence-root 20=<coda-20-root> `
-  --sequence-root 18=<coda-18-root> `
-  --sequence-root 16=<coda-16-root> --include-r3 `
+  --sequence-root '20=<coda-20-root>' `
+  --sequence-root '18=<coda-18-root>' `
+  --sequence-root '16=<coda-16-root>' --include-r3 `
   --output artifacts.local/evidence/dtr-r3/coda-core/result.json
 
 python research/active/dtr-r0/dtr_r3_summary.py `
@@ -1246,43 +1248,43 @@ python research/active/dtr-r0/continuous_collision_canary.py `
   --output artifacts.local/evidence/dtr-static-continuous/canary/result.json
 
 python research/active/dtr-r0/coda_static_ceiling.py `
-  --sequence-root 20=<coda-20-root> `
-  --sequence-root 18=<coda-18-root> `
-  --sequence-root 16=<coda-16-root> `
+  --sequence-root '20=<coda-20-root>' `
+  --sequence-root '18=<coda-18-root>' `
+  --sequence-root '16=<coda-16-root>' `
   --output artifacts.local/evidence/dtr-static/coda-16-18-20-continuous/result.json
 
 python research/active/dtr-r0/dtr_r5_dropout_canary.py `
-  --known-height-result <jrdb-known-height-result.json> `
-  --known-height-tracks <jrdb-known-height-sensor-tracks.jsonl> `
-  --labels-zip <jrdb-train-labels.zip> `
-  --timestamps-zip <jrdb-train-timestamps.zip> `
-  --bag <jrdb-sequence.bag> `
-  --images-dir <jrdb-stitched-window-dir> `
-  --semantic-model <ade20k-semantic-model.pt> `
+  --known-height-result '<jrdb-known-height-result.json>' `
+  --known-height-tracks '<jrdb-known-height-sensor-tracks.jsonl>' `
+  --labels-zip '<jrdb-train-labels.zip>' `
+  --timestamps-zip '<jrdb-train-timestamps.zip>' `
+  --bag '<jrdb-sequence.bag>' `
+  --images-dir '<jrdb-stitched-window-dir>' `
+  --semantic-model '<ade20k-semantic-model.pt>' `
   --output artifacts.local/evidence/dtr-r5/dropout-canary/result.json `
   --plot artifacts.local/evidence/dtr-r5/dropout-canary/dropout_curve.png
 
 python research/active/dtr-r0/dtr_r6_metric_occupancy_canary.py `
-  --known-height-result <jrdb-known-height-result.json> `
-  --known-height-tracks <jrdb-known-height-sensor-tracks.jsonl> `
-  --labels-zip <jrdb-train-labels.zip> `
-  --timestamps-zip <jrdb-train-timestamps.zip> `
-  --bag <jrdb-sequence.bag> `
-  --dense-ledger <r5-dense-masks.npz> `
-  --dense-manifest <r5-dense-masks.json> `
-  --calibration-dir <jrdb-calibration-dir> `
-  --depth-source <depth-anything-v2-source> `
-  --depth-checkpoint <metric-hypersim-vits.pth> `
+  --known-height-result '<jrdb-known-height-result.json>' `
+  --known-height-tracks '<jrdb-known-height-sensor-tracks.jsonl>' `
+  --labels-zip '<jrdb-train-labels.zip>' `
+  --timestamps-zip '<jrdb-train-timestamps.zip>' `
+  --bag '<jrdb-sequence.bag>' `
+  --dense-ledger '<r5-dense-masks.npz>' `
+  --dense-manifest '<r5-dense-masks.json>' `
+  --calibration-dir '<jrdb-calibration-dir>' `
+  --depth-source '<depth-anything-v2-source>' `
+  --depth-checkpoint '<metric-hypersim-vits.pth>' `
   --output artifacts.local/evidence/dtr-r6/metric-occupancy-canary/result.json `
   --plot artifacts.local/evidence/dtr-r6/metric-occupancy-canary/dropout_curve.png
 
 python research/active/dtr-r0/dtr_r7_occupancy_flow_canary.py `
   --r6-result artifacts.local/evidence/dtr-r6/metric-occupancy-canary/result.json `
-  --known-height-tracks <jrdb-known-height-sensor-tracks.jsonl> `
-  --labels-zip <jrdb-train-labels.zip> `
-  --timestamps-zip <jrdb-train-timestamps.zip> `
-  --bag <jrdb-sequence.bag> `
-  --calibration-dir <jrdb-calibration-dir> `
+  --known-height-tracks '<jrdb-known-height-sensor-tracks.jsonl>' `
+  --labels-zip '<jrdb-train-labels.zip>' `
+  --timestamps-zip '<jrdb-train-timestamps.zip>' `
+  --bag '<jrdb-sequence.bag>' `
+  --calibration-dir '<jrdb-calibration-dir>' `
   --output artifacts.local/evidence/dtr-r7/occupancy-flow-canary/result.json
 
 python research/active/dtr-r0/dtr_m0_r7_error_attribution.py `

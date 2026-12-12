@@ -1,6 +1,6 @@
 # Development log
 
-This file records only current milestones. Earlier history is preserved at `archive/pre-agent-surface-2026-08-26` and searchable through `experiments/index.jsonl`.
+These are dated engineering notes. See [project status](docs/PROJECT_STATE.md) for what works today, the [changelog](CHANGELOG.md) for app versions, and the [history index](docs/history-index.md) for archived experiments.
 
 ## 2026-10-15 — Remaining contribution review
 

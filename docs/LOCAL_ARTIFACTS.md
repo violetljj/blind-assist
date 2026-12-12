@@ -1,12 +1,21 @@
-# 本地产物目录说明
+# 下载的文件、模型和实验结果放哪儿？
 
-BlindAssist 的源码根目录只保留代码、文档、配置和明确需要版本管理的材料。所有下载、数据集、设备证据、训练输出、模型源文件和临时工作区统一收敛到：
+本地数据、模型、运行结果和临时文件放在仓库里的 **`artifacts.local/`**，Git 会忽略这个目录。不要把数据集、设备日志或模型另放到仓库根目录。
 
-```text
-artifacts.local/
+| 你要找什么 | 去哪里 |
+| --- | --- |
+| 刚编译的主应用 APK | 普通克隆：`app/build/outputs/apk/`；主力机：`artifacts.local/work/gradle-build/app/outputs/apk/` |
+| 融合演示模型和标定参数 | [按部署指南核对文件](HARDWARE_OBSTACLE_DEMO.md#安装融合模型)。它们不会随源码下载。 |
+| 以前的实验数据 | [查询本地清单](asset-management/README.md)。实验报告里写的旧路径不保证还有原文件。 |
+| 这次实验的新文件 | 先看下面的[目录分工](#新文件放在哪个目录)。每次运行单独建目录，不覆盖原结果。 |
+
+**只想确认这台电脑把文件存在哪块盘？** 在仓库根目录运行：
+
+```powershell
+Get-Item -LiteralPath 'artifacts.local' | Select-Object FullName, LinkType, Target
 ```
 
-该目录被 `.gitignore` 忽略，默认不提交 Git。
+下面的盘符只适用于指定机器。普通新克隆可能还没有这个目录。主力机应显示 `Junction` 和下面的 F 盘目标；如果链接缺失或目标不对，先核实路径，不要直接在 E 盘建同名文件夹。
 
 ## 物理存储位置（2026-08-05 起）
 
@@ -18,7 +27,7 @@ artifacts.local/
 F:\ba-data\blindassist-artifacts-20260805\
 ```
 
-仓库中的 `artifacts.local` 是指向该位置的 Windows junction。因此，新的大下载、数据集、模型、解压缓存、训练/benchmark 输出和临时物化必须继续写入 `artifacts.local/<category>/`，不要新建 E: 下的旁路数据目录；这些写入会自动落到 F:。需要直接指定绝对下载根目录的工具，使用上述 F: 路径，并仍须在 `artifacts.local/` 下保留可发现的 manifest、receipt、hash 与任务记录。
+仓库中的 `artifacts.local` 是指向该位置的 Windows junction。因此，新的大下载、数据集、模型、解压缓存、训练或评测结果和临时文件必须继续写入 `artifacts.local/<category>/`，不要新建 E: 下的另一套数据目录；这些写入会自动落到 F:。需要直接指定绝对下载根目录的工具，使用上述 F: 路径，并仍须在 `artifacts.local/` 下保留清单、写入记录、校验值和任务记录。
 
 CARLA 算法资产库的兼容路径 `E:\linnan\CARLA` 也是 junction，物理目标为 `artifacts.local/runtime/carla-asset-library/`。已登记 Git worktree 的本地 `artifacts.local/` 必须分别指向 `artifacts.local/worktrees/<worktree>/`；不得在 worktree 内重新创建实体数据目录。
 
@@ -26,7 +35,7 @@ CARLA 算法资产库的兼容路径 `E:\linnan\CARLA` 也是 junction，物理�
 
 下载、迁移或容量报告必须同时说明逻辑路径和物理目标盘：当目标是 `artifacts.local/...` 时，报告 F: 的可用空间，不能把工作目录位于 E: 或 E: 的剩余空间误报为实际落盘位置。
 
-## Canonical 结构
+## 新文件放在哪个目录
 
 ```text
 artifacts.local/
@@ -35,7 +44,7 @@ artifacts.local/
   models/          # ONNX/PT/SavedModel、校准数据和本地候选导出
   presentations/   # 本地演示稿备份
   work/            # 可重建的工作目录
-  tmp/             # 短期文件；只有完成引用/authority 检查后才可按任务清理
+  tmp/             # 临时文件；清理前先核对归属、引用和授权
 ```
 
 六个顶层类别不变；跨实验复用由 [Resource fabric](RESOURCE_FABRIC.md) 在这些
@@ -47,22 +56,15 @@ models/resource-store/             # 模型内容寻址对象
 evidence/resource-store/           # 不可替代或 sealed 原始对象
 work/resource-cache/normalized/    # 共享规范化数据
 work/resource-cache/features/      # 共享特征
-evidence/resource-fabric/          # catalog、lifecycle、难例、薄实验和实时报告
+evidence/resource-fabric/          # 文件索引、使用记录、难例、实验清单和报告
 ```
 
-新数据/模型优先通过 `tools/data/resource_fabric.py ingest` 登记；同一内容只产生
-一个 resource id。Development 数据消费后不得重新取得 fresh authority，但应以
-`development_consumed` 证据状态和 `shared` 存储状态继续服务训练、诊断、
-特征缓存、难例挖掘、回归和明确披露的 Development replay。新实验目录只保留
-manifest、参数、小型结果和证据边界，重型媒体、张量和权重通过 resource/cache
-id 引用。
+**用来挑过阈值的录像，不能再当作没看过的测试样本。** 仍然可以用它训练、排错、缓存特征、查找难例和做回归测试，也可注明用途后重新回放。使用记录保留 `development_consumed`，文件可以标为 `shared`。
 
-所有稳定历史资产（包括尚未迁入六个 canonical 顶层类别的兼容现场）由
-[资产管理体系](asset-management/README.md) 零拷贝登记。`asset_catalog.py discover`
-只建立 locator、文件清单、分类和生命周期总账，不因建账移动或复制 payload；
-新调用方使用 `resolve --consumer --purpose` 获取路径并自动留下消费记录。
+- 新数据和模型优先用 `tools/data/resource_fabric.py ingest` 登记。同一内容只分配一个编号。实验目录只保存清单、参数、小型结果和适用范围，视频、张量和权重按编号引用。
+- 旧文件即使不在这六类目录里，也先用[文件索引](asset-management/README.md)登记。`asset_catalog.py discover` 只记录位置、清单、分类和使用状态，不搬动或复制文件。新程序用 `resolve` 指定 `--consumer` 和 `--purpose`，获取路径并记录谁用了它、用来做什么。
 
-新调用方只能写入上述六个顶层类别，并在其下使用清楚的领域/协议/version 子目录。`tmp/` 不是“随时可清空”的同义词：当前任务可能暂存尚未登记的 lock、audit 或迁移指针；清理必须按精确子目录确认所有者和持久化去向。
+新脚本只能写入上述六个顶层目录，再按主题、实验方案和版本分层。`tmp/` 不是“随时可清空”的同义词：任务可能还在使用里面的锁文件、核对记录或迁移路径；清理必须按精确子目录确认所有者和持久化去向。
 
 ## 本地构建与编译产物
 
@@ -72,7 +74,7 @@ id 引用。
 
 ## 现存兼容/待迁移顶层目录
 
-2026-07-28 现场还存在以下非 canonical 顶层目录：
+2026-07-28 的记录里还有以下旧目录：
 
 ```text
 cache/ caches/ calibration/ camera-source-prescreen-r1/
@@ -81,15 +83,15 @@ crash-diagnosis/ datasets/ experiments/ gradle-home/ logs/
 r2a1/ r2a2/ r2a3/ r2a4/ synthetic/ tests/ tools/
 ```
 
-这些目录是历史调用方或在途研究形成的兼容现场，不等于可删除项，也不得继续作为新脚本的默认输出：
+这些目录可能仍有旧程序或实验在用。不要拿它们当新脚本的默认输出，也不要凭名字判断能否删除：
 
 - 数据、研究结果和复现材料在确认 manifest、引用、hash、证据角色后，分别迁入 `evidence/<domain>/` 或 `work/<domain>/`。
-- 可重新获取的压缩包/源 payload 只有在 URL、SHA256、receipt 与清理记录齐全时才迁入或清理 `downloads/`。
+- 可重新下载的压缩包或原始文件，只有在来源网址、SHA-256、下载和清理记录齐全时才迁入或清理 `downloads/`。
 - `cache/` 与 `caches/` 先逐调用方合并；名称相似不能证明内容可重建。
 - `gradle-home/` 与 `tools/` 应最终迁往 `E:\codex-tools\projects\blindassist\state\` 或 `toolchain\`，但必须先审计本地及未跟踪调用。
 - `r2a1`–`r2a4`、当前 RCLE/SANPO、Bonn/Looming 和任何被 lock/receipt 引用的目录，在协议所有者完成分类前保持原位。
 
-禁止按文件扩展名做批量“保留 JSON、删除其余”清理：大型 JSON 可能是可重建 payload，小型二进制也可能是唯一证据。清理单位必须是带 authority 与复现信息的命名目录或 manifest 条目。
+禁止按文件扩展名做批量“保留 JSON、删除其余”清理：大型 JSON 可能是可以重新生成的缓存，小型二进制也可能是唯一证据。只按明确授权且有复现记录的具体目录或清单条目清理。
 
 ## 兼容入口
 
@@ -155,4 +157,4 @@ E:\codex-tools\projects\blindassist\state\
 - 正式 APK 仍按 [APK_ARCHIVE.md](APK_ARCHIVE.md) 归档，不放入本目录充当发布物。
 - 清理前确认不存在唯一验证证据；目录迁移应先核对文件数量和失败数。
 - 删除前再次检查活动进程、任务 handoff、tracked/local 引用、manifest/receipt 与目标绝对路径；只删除明确命名且可恢复的范围。
-- 清理可重新下载的大 payload 时，至少保留来源 URL、SHA256、manifest、receipt、ledger、执行脚本、结果摘要和 cleanup record。
+- 清理可重新下载的大文件时，至少保留来源网址、SHA-256、文件清单、下载回执、使用记录、执行脚本、结果摘要和清理记录。

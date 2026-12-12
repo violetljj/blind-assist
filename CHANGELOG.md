@@ -1,16 +1,17 @@
 # BlindAssist 更新记录
 
-> 本文件只记录已发布或用户可见的变化。研究候选、数据采集和未晋级实验不构成 release note；其当前状态见 [项目一页状态](docs/PROJECT_STATE.md) 与 [总研究决定](docs/CURRENT_DECISION.md)，迁出的旧研究记录见[历史索引](docs/history-index.md)。
+> 这里按版本记录 App 的变化。“Unreleased” 是源码中尚未单独发布的改动，旧 APK 不一定包含。看[现在能做什么](docs/PROJECT_STATE.md)、[为什么选这些方案](docs/CURRENT_DECISION.md)或[查找旧实验](docs/history-index.md)。
 
 ## Unreleased
 
-- 融合演示页（`10.20.1` 增量）：新增“深度模型”切换开关，支持在默认的 DAV2-S + ToF 仿射与方向 A（Atom 固化射线 `658×490` HTP 版 UniDepth-V2-S × `ToF → 自身地面 → 沿用` 尺度链）间切换；实时佩戴三路联调待眼镜硬件到位。
-- EgoGeom-Omni 端侧接入（隔离于 debug 源集与 `:core:vision`）：新增纯 Kotlin 时序 BEV v3 / 穿戴风险引擎、原生 QNN HTP JNI 运行库与独立 `EgoGeomWearableDemoActivity`，不改动默认首页与 release 构建。
-- 独立演示与可教应用：新增全 NPU 纯视觉演示模块 `:egoclear-demo-app`（预装 `EgoClear-v14 / v6.6`）与 `:egoclear-device-canary`；`:teachable-object-app` 新增精确增量 B 教学持久化缓存、嵌入复用、保存前预警撤销与成对展示试次。
-- 无障碍：大字体下首页提醒频率与设置选项改为纵向排列，补充独立选项语义与触控目标；感谢 [@Vaishnavi220506](https://github.com/Vaishnavi220506) 的 [PR #49](https://github.com/violetljj/blind-assist/pull/49)。TalkBack、显示缩放与权限恢复的剩余验证见[审计清单](docs/accessibility/DEFAULT_FLOW_AUDIT.md)。
-- 开源维护新增公开治理规则、引用元数据、Dependabot、默认模型卡和 SHA256/provenance 机器清单；CI 会拒绝社区文件或默认公开资产身份漂移。
-- 新增 tag 驱动的 fail-closed GitHub Release 工作流，自动校验 debug evaluation APK 并生成 `SHA256SUMS`、机器 manifest 和证据边界说明；不产生生产签名或安全证明。
-- 默认检测、风险与提醒策略以及 YOLO11n 模型资产不变；研究候选仍未替换正式 App 默认模型。
+**以下功能已进源码，主应用版本号仍为 10.20.1。** 首页“开始辅助”的判断和提醒方式没有变，随包的 YOLO11n 模型也没换。
+
+- **融合演示**：停止演示后，可以在“深度模型”里切换默认的 DAV2-S 和另行部署的 UniDepth-V2-S（方向 A）。新模型已在手机上回放旧录像，尚未接眼镜实时验证。[安装和使用](docs/HARDWARE_OBSTACLE_DEMO.md#安装融合模型) · [回放记录](research/active/hardware-bringup/DIRECTION_A_APP_INTEGRATION_20261118.md)
+- **EgoGeom 调试页**：可用手机相机和运动传感器测试测距与玻璃识别。新增 Kotlin 时序计算、风险判断和 QNN 原生运行库。`EgoGeomWearableDemoActivity` 只在调试包里，不在首页。[打开方式](research/active/egogeom-omni-v0/README.md#怎样打开手机上的调试页)
+- **独立应用**：新增 [EgoClear 手持演示和真机测试](research/active/egoclear-v0/README.md)，模型需单独部署。[个人物品识别](apps/demos/teachable-object-app/README.md)可以复用教过的物品特征，保存前会提示可能的混淆，支持撤销和成对展示。
+- **无障碍**：使用大字体时，首页提醒频率和设置选项改为纵向排列，每个选项可独立识别和点击。感谢 [@Vaishnavi220506](https://github.com/Vaishnavi220506) 的 [PR #49](https://github.com/violetljj/blind-assist/pull/49)。TalkBack、显示缩放和权限恢复还需[实机检查](docs/accessibility/DEFAULT_FLOW_AUDIT.md)。
+- **开源维护**：补充维护规则、引用信息、Dependabot、[模型卡](docs/MODEL_CARD.md)和[模型文件清单](config/public_release_assets.json)。CI 检查公开文件是否齐全，核对随包模型的大小和 SHA-256。
+- **发布流程**：推送版本标签时，GitHub 会验证调试签名的评估包，生成 `SHA256SUMS`、文件清单和验证说明。检查失败就停止，不会生成生产签名包。[发布步骤](docs/RELEASE_AND_VERIFICATION.md)
 
 ## 10.20.1 — 2026-10-14（演示包）
 
@@ -187,9 +188,7 @@
 - benchmark 与连续序列标注新增事件阶段、事件 ID/状态、反馈抑制原因、已通过窗口与平行路沿错误提醒统计；`clone_sanpo_event_phase_evalset.py` 为现有已复核集生成不可变事件阶段克隆。固定 90 帧同设备复测仍是训练前硬门禁，尚未在本条记录中宣称通过。
 - SM-S9280 90 帧复测证据：`test-artifacts.local/detector-ab-device-benchmark/20260711-205209/`。候选总 P95 `57.581ms`、已通过窗口错误提醒 `0`、报告中的平行路沿错误提醒 `0`，但 alert FP `5.6%`、逐帧 alert recall `5.6%`，推荐仍为 `do_not_replace_default_model`。随后 90 秒 CameraX 回归在 `检测中 | Detecting` 文本等待阶段超时，证据位于 `test-artifacts.local/device-regression/20260711-205421/`。
 
-旧 SANPO v2/v3 研究历史已按原文迁入
-[2026-08-13 项目材料归档](docs/history/project-materials/SANPO_RESEARCH_HISTORY_FROM_CHANGELOG_2026-08-13.md)；
-该材料不是发布说明，也不恢复任何研究权限。
+旧 SANPO v2/v3 研究记录已于 2026-08-13 [原文归档](docs/history-index.md#sanpo)。它不是发布说明，也不表示可以重启旧实验。
 
 ## v10.4.0 - SANPO Traversability v2 Oracle 第一阶段
 

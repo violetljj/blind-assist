@@ -4,9 +4,7 @@ Status: current
 
 Last reviewed: 2026-08-12
 
-This card documents the model packaged in the default public Android App. It is
-an identity, intended-use, licensing, and limitation record—not a safety or
-accuracy certification.
+This card identifies the YOLO detector shipped in the main Android APK. **Bundled does not mean used by every screen.** With H3 firmware, [Start assist](HARDWARE_OBSTACLE_DEMO.md#开始辅助) uses range readings, and [Fusion demo](HARDWARE_OBSTACLE_DEMO.md#融合演示) uses separate experimental models. The checksums below identify files, not accuracy or safety.
 
 ## Model identity
 
@@ -84,6 +82,6 @@ fixture, or model-reviewed label cannot by itself authorize a new default
 model, deployment, or safety claim. Candidate models remain isolated until the
 applicable quality, device, and release gates pass.
 
-For current research authority, start from
+For current research decisions, start from
 [`docs/PROJECT_STATE.md`](PROJECT_STATE.md). For release validation, use
 [`docs/RELEASE_AND_VERIFICATION.md`](RELEASE_AND_VERIFICATION.md).

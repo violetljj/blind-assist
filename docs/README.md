@@ -1,68 +1,51 @@
-# Documentation map / 文档导航
+# BlindAssist 文档导航
 
-[Project overview](../README.md) · [中文项目介绍](../README.zh-CN.md) · [Code and directory map](CODE_MAP.md) · [Script index](../scripts/README.md) · [Tool index](../tools/README.md)
+[中文介绍](../README.zh-CN.md) · [English overview](../README.md) · [English quick start](QUICKSTART_EN.md) · [Code map](CODE_MAP.md) · [Contributing](../CONTRIBUTING.md)
 
-## 1. Core hot docs（日常高频入口）
+## 我要把它跑起来
 
-| What you need / 要做什么 | Start here / 入口 |
+| 你的情况 | 从这里开始 |
 | --- | --- |
-| Find obstacle-line priorities, capabilities and gaps | [项目一页状态](PROJECT_STATE.md) → [研究决定](CURRENT_DECISION.md) |
-| Run the current hardware or fusion demo | [硬件与融合演示](HARDWARE_OBSTACLE_DEMO.md) |
-| Record Atom RGB, ToF and IMU; export a session | [手机采集与预览](PHONE_DATA_CAPTURE.md) |
-| Change Android code or locate its owner | [Code map](CODE_MAP.md) · [Isolated apps](../apps/README.md) |
-| Build the app or make a first contribution | [English quickstart](QUICKSTART_EN.md) · [中文快速开始](QUICKSTART_ZH.md) · [Contributing](../CONTRIBUTING.md) |
-| Locate the separate thesis workspace and shared resources | [毕设迁移与共享](WORK_LINES.md) |
+| 只有电脑 | [第一次构建](QUICKSTART_ZH.md)；已有项目换机器，看[新电脑配置](NEW_COMPUTER_HANDOFF.md) |
+| 有手机和 APK | [安装、核对版本、试用首页](DEVICE_REGRESSION.md) · [检查 TalkBack 和大字](DEVICE_REGRESSION.md#无障碍回归矩阵) |
+| 还有眼镜 | [连接两块板、排查收不到数据](GLASSES_HARDWARE_ROUTE.md) → [试基础提醒或融合演示](HARDWARE_OBSTACLE_DEMO.md) |
+| 想把一次测试录下来 | [采集、保存、导出 ZIP，检查有没有漏帧](PHONE_DATA_CAPTURE.md) |
+| 要给别人演示 | [现场演示](DEMO_GUIDE.md) · [对外介绍模板](COMMUNITY_LAUNCH_KIT.md) · [各版本实际测过什么](../CHANGELOG.md) |
 
-## 2. Research routes（按活跃与留证区分）
+## 我想知道研究进展
 
-Read the matching `CURRENT.md` first; its links lead to detailed results,
-protocols and reproduction records. The directory name `active/` alone does
-not mean a route is currently advancing. Priorities belong to the
-[research decision](CURRENT_DECISION.md), not this index. Thesis work lives in
-its own workspace; see [work lines](WORK_LINES.md).
+先看[手机上已经能做什么](PROJECT_STATE.md)，再看[为什么选这些方案](CURRENT_DECISION.md)。下面每项的 `CURRENT.md` 是简版，具体数字、脚本和复现步骤在右栏。毕设已迁到[独立工作区](WORK_LINES.md)。
 
-| Status | Line | Area | Current status | Detailed records |
-| --- | --- | --- | --- | --- |
-| Active | 避障 | EgoGeom-Omni wearable geometry foundation (with/without ToF) | [EgoGeom-Omni current](../research/active/egogeom-omni-v0/CURRENT.md) | [Route index](../research/active/egogeom-omni-v0/README.md) · [Wearable architecture](../research/active/egogeom-omni-v0/cane_blind_band_probe/CAMERA_IMU_OPT_TOF_ARCHITECTURE.md) |
-| Active | 避障 | EgoClear pure-vision collision perception (v0–v14) | [EgoClear current](../research/active/egoclear-v0/CURRENT.md) | [Route index](../research/active/egoclear-v0/README.md) · [126-scene blind probe](../research/active/egoclear-v0/PHASE20_FRESH_UNSEEN_BLIND_PROBE_20261122.md) |
-| Active | 避障 | Hardware, calibration and mobile fusion | [Hardware current](../research/active/hardware-bringup/CURRENT.md) | [Hardware ledger](../research/active/hardware-bringup/README.md) · [Runs](../research/active/hardware-bringup/RUNS.md) |
-| Retained | 避障 | Cane-complementary forward perception / retained DTR history | [Forward perception current](../research/active/dtr-r0/CURRENT.md) | [DTR ledger](../research/active/dtr-r0/README.md) |
-| Closed | — | Closed alert-policy & multi-frame memory exploration (`walk-alert-r0`) | [Stage summary (closed)](../research/active/walk-alert-r0/STAGE_SUMMARY_20261117.md) | [Walk-alert current](../research/active/walk-alert-r0/CURRENT.md) |
-| Paused | — | Paused L10-R0 Goal-Lock evidence | [L10 current](../research/active/l10-r0/CURRENT.md) | [L10 ledger](../research/active/l10-r0/README.md) |
+| 正在研究的问题 | 进展 | 找记录 |
+| --- | --- | --- |
+| 能否提前发现悬空障碍和玻璃门？ | [EgoGeom-Omni](../research/active/egogeom-omni-v0/CURRENT.md) | [模型、手机测试和复现](../research/active/egogeom-omni-v0/README.md) · [穿戴方案](../research/active/egogeom-omni-v0/cane_blind_band_probe/CAMERA_IMU_OPT_TOF_ARCHITECTURE.md) |
+| 只用相机，提醒会不会太晚？ | [EgoClear](../research/active/egoclear-v0/CURRENT.md) | [模型与回放](../research/active/egoclear-v0/README.md) · [126 个场景的离线比较](../research/active/egoclear-v0/PHASE20_FRESH_UNSEEN_BLIND_PROBE_20261122.md) |
+| 眼镜接上手机后，怎么标定和测距离？ | [实机融合](../research/active/hardware-bringup/CURRENT.md) | [硬件、标定与回放](../research/active/hardware-bringup/README.md) · [逐次运行记录](../research/active/hardware-bringup/RUNS.md) |
 
-[Research workflow](../research/WORKFLOW.md) describes experiment execution;
-the [knowledge reserve](../research/knowledge/README.md) indexes papers,
-mechanisms, route-specific use and falsified hypotheses.
+### 查旧实验
 
-## 3. Hardware, compute, storage and device verification
+有些目录仍放在 `research/active/`，是为了让旧命令还能找到文件。
 
-| Area | Guides |
+- [DTR 前方障碍感知](../research/active/dtr-r0/CURRENT.md)：保留模拟测距和融合对照。[原实验记录（Cane-complementary forward perception / retained DTR history）](../research/active/dtr-r0/README.md)
+- [多帧记忆与提醒策略](../research/active/walk-alert-r0/CURRENT.md)：已结束。[为什么误报变多了](../research/active/walk-alert-r0/STAGE_SUMMARY_20261117.md)
+- [L10 最后十米目标引导](../research/active/l10-r0/CURRENT.md)：已暂停。[原实验记录](../research/active/l10-r0/README.md)
+- 文件已不在当前分支？按[历史索引](history-index.md)查原路径和提交。
+
+## 我要改代码或复现实验
+
+| 要做的事 | 说明和工具 |
 | --- | --- |
-| Cloud GPU compute (`colabm` + `rclone`) & local worker | [Cloud compute runbook](operations/CLOUD_COMPUTE_COLABM.md) · [Host research compute](HOST_RESEARCH_COMPUTE.md) |
-| Hardware connection and firmware | [Glasses hardware route](GLASSES_HARDWARE_ROUTE.md) |
-| Device regression, release and APK archive | [Device regression](DEVICE_REGRESSION.md) · [Release and verification](RELEASE_AND_VERIFICATION.md) · [APK archive](APK_ARCHIVE.md) |
-| Local paths, models, datasets and outputs | [Local artifacts](LOCAL_ARTIFACTS.md) · [Asset management](asset-management/README.md) · [Resource fabric and reuse](RESOURCE_FABRIC.md) |
-| Configuration and machine setup | [Configuration map](../config/README.md) · [新电脑交接](NEW_COMPUTER_HANDOFF.md) |
-| Simulation & search playbooks (specialized) | [CARLA](CARLA_PLAYBOOK.md) · [SkyDiscover](SKYDISCOVER_PLAYBOOK.md) |
-| Recovery and CI checks | [关键证据备份与恢复](operations/CRITICAL_EVIDENCE_BACKUP.md) · [Python CI 与冻结文件检查](operations/PYTHON_CI.md) |
+| 从一个按钮找到实现 | [代码地图](CODE_MAP.md) · [独立演示和测试应用](../apps/README.md) · [脚本索引](../scripts/README.md) |
+| 查论文、已有尝试和失败原因 | [研究知识库](../research/knowledge/README.md) · [研究工具](../tools/README.md) · [共用脚本](../scripts/research/README.md) |
+| 设计对照、记录结果 | [实验流程](../research/WORKFLOW.md) · [正式评测与受保护数据规则](formal/RESEARCH_GOVERNANCE.md) |
+| 找数据、模型或缓存 | [本地目录](LOCAL_ARTIFACTS.md) · [查已有文件](asset-management/README.md) · [跨实验复用](RESOURCE_FABRIC.md) · [配置模板](../config/README.md) |
+| 选运行环境 | [本机和副机](HOST_RESEARCH_COMPUTE.md) · [Colab 与 Drive](operations/CLOUD_COMPUTE_COLABM.md) · [副机交接](operations/WORKER_HANDOFF.md) |
+| 做仿真或搜索 | [CARLA](CARLA_PLAYBOOK.md) · [UE 数据](asset-management/UE_REUSE.md) · [SkyDiscover](SKYDISCOVER_PLAYBOOK.md) |
+| 核对旧检测器的评测 | [图片与标注](BLINDASSIST_EVALSET.md) · [同设备比较](DETECTOR_BENCHMARK.md) |
 
-Command families are indexed in [tools](../tools/README.md) and
-[shared research helpers](../scripts/research/README.md).
+## 我要维护或发布项目
 
-## 4. Governance, receipts, benchmarks and history
-
-- [Changelog](../CHANGELOG.md): version-specific changes and verification.
-- [Model card](MODEL_CARD.md), [evaluation set](BLINDASSIST_EVALSET.md) and
-  [detector benchmark](DETECTOR_BENCHMARK.md): model, data and measurement scope.
-- [YOLO export receipt](YOLO_EXPORT_PROVENANCE_RECEIPT.md) and
-  [Android admission receipt](ANDROID_RESEARCH_PREVIEW_ADMISSION.md): model provenance and preview contracts.
-- [Threat model](THREAT_MODEL.md), [security reporting](../SECURITY.md) and
-  [public value](OPEN_SOURCE_PUBLIC_VALUE.md).
-- [Demo guide](DEMO_GUIDE.md): prepare a presentation and distinguish displayed app behavior from research results.
-- [Documentation governance](DOCUMENT_GOVERNANCE.md),
-  [research governance for formal claims](formal/RESEARCH_GOVERNANCE.md) and
-  [operational runbooks](operations/CODEX_WORKFLOW.md).
-- [History index](history-index.md): archived research and exact historical paths.
-
-Closed research prose and historical snapshots retain their original evidence
-and decisions; they do not replace the current route pages.
+- **交付 APK**：[构建与验证](RELEASE_AND_VERIFICATION.md) · [APK 归档](APK_ARCHIVE.md) · [无障碍检查记录](accessibility/DEFAULT_FLOW_AUDIT.md)
+- **核对模型来源**：[随包模型](MODEL_CARD.md) · [第三方声明](../THIRD_PARTY_NOTICES.md) · [YOLO 导出记录](YOLO_EXPORT_PROVENANCE_RECEIPT.md) · [Android 实验模型接入条件](ANDROID_RESEARCH_PREVIEW_ADMISSION.md)
+- **处理隐私和安全问题**：[私下报告](../SECURITY.md) · [威胁模型](THREAT_MODEL.md) · [开源目标与限制](OPEN_SOURCE_PUBLIC_VALUE.md)
+- **维护仓库**：[文档写哪儿](DOCUMENT_GOVERNANCE.md) · [备份与恢复](operations/CRITICAL_EVIDENCE_BACKUP.md) · [Python 持续集成](operations/PYTHON_CI.md) · [Codex 工作流程](operations/CODEX_WORKFLOW.md)

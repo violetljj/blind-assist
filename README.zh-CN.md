@@ -2,26 +2,25 @@
 
 [English](README.md) | **简体中文**
 
-**眼镜采集 RGB、ToF 与 IMU，手机在本地感知前方障碍，给出头部／身体区域的提醒。**
+**一根横杆悬在半空，盲杖从下面扫过，手机能提前提醒吗？** BlindAssist 用眼镜上的相机和测距传感器观察前方，在 Android 手机上判断障碍会不会挡到头部或身体，再用语音和震动提醒。
 
-[体验演示](docs/HARDWARE_OBSTACLE_DEMO.md) · [录制数据](docs/PHONE_DATA_CAPTURE.md) · [开始构建](#快速开始) · [文档导航](docs/README.md) · [参与贡献](CONTRIBUTING.md)
+这是研究原型，用来补充盲杖，不能替代它。**没有提醒不等于前方能走。** 显示 `UNKNOWN` 时，表示系统拿不准。
 
-![BlindAssist 概念流程：眼镜端 RGB 相机、ToF 距离和 IMU 姿态经无线连接进入 Android 手机，在本地处理后提供 HEAD 头部、BODY 身体区域线索及语音、震动和屏幕反馈；画面为原创示意](docs/assets/brand/blindassist-showcase.svg)
+[快速开始](#快速开始) · [接硬件](docs/GLASSES_HARDWARE_ROUTE.md) · [录一段数据](docs/PHONE_DATA_CAPTURE.md) · [研究进展](docs/PROJECT_STATE.md) · [全部文档](docs/README.md)
+
+![眼镜把彩色画面、距离和姿态通过无线网络发给手机，手机在本地处理并给出头部或身体区域的提醒。概念示意图。](docs/assets/brand/blindassist-showcase.svg)
 
 ## 现在可以做什么
 
-当前源码为 **10.20.1 / versionCode 64**（2026-10-14）。[更新记录](CHANGELOG.md)区分演示包、试用包与各轮实机验证，具体操作见[硬件演示指南](docs/HARDWARE_OBSTACLE_DEMO.md)。
+打开 App 不会自动开始辅助。首页有三个入口，**“开始辅助”和“融合演示”用的不是同一套算法**。
 
-| 从哪里进入 | 可以看到什么 |
-| --- | --- |
-| **首页 → 融合演示** | 去畸变取景器、HEAD／BODY 分区、ToF／RGB 来源与 2/3 帧确认；确认报警时提供语音／震动 |
-| **首页 → 数据采集** | RGB 画面、8×8 距离网格与 IMU；保存原始 JPEG、完整 8×8×16 CNH、姿态及时间戳，后台导出 ZIP |
-| **首页 → 开始辅助** | 当前 H3 固件的基础 ToF 提醒；显式开始／结束，支持语言、语音与震动偏好 |
-| **研究脚本 → 离线回放** | 按来源与逐段结果复现，保留输入合同、冻结版本和负结果 |
+| 你想做什么 | 在首页点哪里 | 怎么知道它在工作 |
+| --- | --- | --- |
+| 试基础提醒 | **开始辅助** | 用 H3 测距板时，即使屏幕有相机画面，提醒也只看测距结果。 |
+| 看相机和测距结果如何配合 | **融合演示 → 开始演示** | 分别看头部（HEAD）、身体（BODY）和信号来源。最近 3 帧里至少 2 帧符合条件才确认报警。 |
+| 留一段记录供回放 | **数据采集 → 开始采集** | 观察画面、8×8 距离网格和姿态读数，确认计数在增加。点“停止并保存”后可导出 ZIP。 |
 
-10.20.1 的 `demo` 构建支持系统预编译，S24 Ultra 上 ToF 推理由约 **300–400 → 42 ms/帧**；这是该设备的模型执行时间。[工程记录与测量范围](CHANGELOG.md#10201--2026-10-14演示包)
-
-**研究定位与验证范围：** BlindAssist 是盲杖互补的类别无关前视感知研究原型（cane-complementary）。已有真机采集完整性检查及头戴新录制的冻结离线评价；当前融合演示规则仍是开发候选，可停止后切回冻结 v2，完整在线融合与提醒体验待验证。标定、窄走廊误报和独立设备时钟仍是限制；合成、回放和设备证据分别记录，`UNKNOWN` 不代表无障碍，尚不能据此判断可通行或导航安全。[研究与评价规则](docs/formal/RESEARCH_GOVERNANCE.md)
+第一次连接时，把手机和眼镜接入同一局域网，在[数据采集页](docs/PHONE_DATA_CAPTURE.md)点“自动寻找设备”。**H3 一次只接受一个连接。** 电脑还开着预览，或上一个页面没断开，手机就可能一直在等数据。
 
 <details>
 <summary>查看真实界面存档 · 2026-08-13 / v10.9.0</summary>
@@ -45,65 +44,33 @@
 
 ## 快速开始
 
-Android 最低版本为 **8.0 / API 26**。维护的 Windows 开发路径使用 **PowerShell 7、JDK 17、Android SDK Platform 37**；分步操作见[中文快速开始](docs/QUICKSTART_ZH.md)，Linux 路径及其验证范围见 [English quick start](docs/QUICKSTART_EN.md)。
+**没有眼镜也可以先装 App，看首页和设置。** 手机需要 Android 8.0（API 26）或以上。Windows 开发环境用 Git、PowerShell 7、JDK 17 和 Android SDK Platform 37。
 
 ```powershell
 git clone https://github.com/violetljj/blind-assist.git
-cd blind-assist
+Set-Location blind-assist
 pwsh -NoProfile -File scripts/run_android_gradle.ps1 -PreflightOnly
 pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDebug
 ```
 
-无硬件也可以构建并查看首页。连接 Atom／H3 后，可按[手机采集说明](docs/PHONE_DATA_CAPTURE.md)录制与导出；H3 同时只允许一个 TCP 消费者，先结束电脑预览或其他采集会话。
+最后一条命令只生成 APK，不会自动安装。普通克隆的文件在 `app/build/outputs/apk/debug/app-debug.apk`。安装方法、找不到 APK 或环境检查失败时怎么办，见[中文快速开始](docs/QUICKSTART_ZH.md)。Linux 见 [English quick start](docs/QUICKSTART_EN.md)。
 
-融合演示另需匹配的实验模型、可选本地运行时与兼容硬件，按[演示指南](docs/HARDWARE_OBSTACLE_DEMO.md)部署。面向实际演示使用：
+- **要演示融合提醒**：先按[硬件指南](docs/HARDWARE_OBSTACLE_DEMO.md#安装融合模型)准备兼容设备、本地运行库和模型，再装 `demo` 包。仅装 APK 不会下载融合模型。[现场演示顺序](docs/DEMO_GUIDE.md)
+- **要录制或导出**：按[手机采集说明](docs/PHONE_DATA_CAPTURE.md)操作。ZIP 含原始画面，不要上传到公开仓库。
+- **只改文档**：不需要 Android SDK。运行 `pwsh -NoProfile -File scripts/check_docs_index.ps1` 检查常用页面链接。
 
-```powershell
-pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDemo
-```
+源码版本为 [10.20.1（64）](app/build.gradle.kts)。同一版本号下还在开发新功能，核对旧安装包时请看[更新记录](CHANGELOG.md)里的日期和构建类型。
 
-研究环境按需配置，不随 Android 构建自动安装：
+## 想看代码或实验结果？
 
-```powershell
-Copy-Item config/local.example.toml config/local.toml
-pwsh -NoProfile -File tools/ba.ps1 setup research-dtr-r0
-pwsh -NoProfile -File tools/ba.ps1 doctor research-dtr-r0
-```
-
-本地工具、数据、模型和证据载荷使用忽略的 `artifacts.local/`，配置方法见[本地产物说明](docs/LOCAL_ARTIFACTS.md)。
-
-## 架构与研究入口
-
-```mermaid
-flowchart LR
-    A["相机 / 硬件输入"] --> B["feature:assist<br/>运行协调"]
-    B --> C["core:vision<br/>视觉处理"]
-    C --> D["core:assist<br/>风险与反馈策略"]
-    D --> E["core:device<br/>设备与反馈"]
-    D --> F["core:ui<br/>状态与界面"]
-```
-
-`app` 管理入口与资产，`apps/` 保留独立研究与基准应用。[代码地图](docs/CODE_MAP.md)按目录和常见修改定位实现；构建与维护命令见[脚本索引](scripts/README.md)，操作指南见[文档导航](docs/README.md)。
-
-| 想了解什么 | 从这里开始 |
-| --- | --- |
-| 系统现状、指标与主要缺口 | [中文一页状态](docs/PROJECT_STATE.md) |
-| 当前研究选择与下一步 | [总研究决定](docs/CURRENT_DECISION.md) |
-| EgoGeom-Omni 头戴有无 ToF 通吃几何基础模型 | [EgoGeom-Omni 当前状态](research/active/egogeom-omni-v0/CURRENT.md) |
-| EgoClear 纯视觉碰撞感知（v0–v14） | [EgoClear 当前状态](research/active/egoclear-v0/CURRENT.md) |
-| 传感器接入、标定与实机证据 | [硬件研究当前状态](research/active/hardware-bringup/CURRENT.md) |
-| 前视感知与保留的 DTR 研究 | [前视感知当前状态](research/active/dtr-r0/CURRENT.md) |
-| 提醒策略与多帧记忆探索（已关闭） | [walk-alert-r0 阶段总结](research/active/walk-alert-r0/STAGE_SUMMARY_20261117.md) |
-| 已暂停的 L10 结果 | [L10 保留证据](research/active/l10-r0/CURRENT.md) |
-| 完整文档与历史复现 | [文档地图](docs/README.md) · [历史索引](docs/history-index.md) |
+- [代码地图](docs/CODE_MAP.md)从首页按钮找到 Kotlin 实现。[独立应用](apps/README.md)里的实验不会随主 App 一起启动。
+- [项目现状](docs/PROJECT_STATE.md)区分哪些功能能在手机上试、哪些只做过离线回放。[研究取舍](docs/CURRENT_DECISION.md)解释为什么有些指标提高了，仍没换掉默认算法。
+- [脚本索引](scripts/README.md)收录构建和检查命令；[研究工具](tools/README.md)另行配置。数据、模型和运行结果放在 Git 忽略的 [`artifacts.local/`](docs/LOCAL_ARTIFACTS.md)。
 
 ## 一起改进
 
-欢迎中文或英文贡献，尤其是 Android 无障碍、生命周期与采集可靠性、可复现工具和文档。
+欢迎用中文或英文参与，尤其是 TalkBack、采集稳定性和文档。先看[贡献指南](CONTRIBUTING.md)和[适合新手的问题](https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)。
 
-- 从 [`good first issue`](https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22) 开始，先阅读[贡献指南](CONTRIBUTING.md)。
-- 可复现问题提交到 [Issues](https://github.com/violetljj/blind-assist/issues)，早期想法与使用交流放在 [Discussions](https://github.com/violetljj/blind-assist/discussions)。
-- 模型、权限、反馈策略或研究合同的大幅变更先讨论；每次贡献说明验证命令、剩余缺口及默认 App 影响。
-- 安全与隐私问题按[安全报告说明](SECURITY.md)提交，系统边界见[威胁模型](docs/THREAT_MODEL.md)；相机原始素材、私人信息、密钥及受限数据不进入公开仓库。
+可复现的问题请提 [Issue](https://github.com/violetljj/blind-assist/issues)，想法可以发到 [Discussions](https://github.com/violetljj/blind-assist/discussions)。涉及安全或隐私，请按[安全报告说明](SECURITY.md)私下反馈。
 
-代码采用 [AGPL-3.0-only](LICENSE)。模型与第三方资产的身份、来源和许可证见[模型卡](docs/MODEL_CARD.md)及[第三方声明](THIRD_PARTY_NOTICES.md)；维护规则见[公开治理](GOVERNANCE.md)与[维护自动化](docs/operations/CODEX_MAINTAINER_AUTOMATION.md)。
+代码采用 [AGPL-3.0-only](LICENSE)。[模型卡](docs/MODEL_CARD.md) · [第三方声明](THIRD_PARTY_NOTICES.md) · [威胁模型](docs/THREAT_MODEL.md) · [维护规则](GOVERNANCE.md) · [维护自动化](docs/operations/CODEX_MAINTAINER_AUTOMATION.md)

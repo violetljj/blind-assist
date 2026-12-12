@@ -1,6 +1,6 @@
 # L10-R0 Goal-Lock Copilot
 
-Status: `ACTIVE`
+**Paused since 2026-09-24.** See [CURRENT.md](CURRENT.md) for the decision and the limits of the last evaluation. The entries below describe earlier work, not an active plan.
 
 - **Candidate-carrier association (2026-09-05):** a typed source/frame/ROI join
   now separates local text support from identity-bearing support and bounds

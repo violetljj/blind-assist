@@ -1,91 +1,53 @@
-# Documentation governance
+# 文档写在哪儿，写给谁看？
 
-Keep the current operating surface small enough for a developer or agent to load
-without scanning history.
+先想读者看完要做什么。装 App 的人需要知道点哪个按钮、看到什么算成功；接手实验的人需要知道哪种办法试过、为什么没换、下一步还缺什么。不要让两个人都从头读实验日志。
 
-## Authority order
+## 一件事在哪儿说清楚？
 
-1. `AGENTS.md` defines stable repository policy.
-2. `docs/PROJECT_STATE.md` routes current work.
-3. `docs/CURRENT_DECISION.md` owns the active research decisions.
-4. `research/active/<route>/CURRENT.md` owns the compact route decision.
-5. `research/active/<route>/README.md` owns detailed results and reproduction.
-6. Formal freeze/access gates apply only to protected final claims or external
-   actions. Evidence identity and applicable inheritance rules also govern research
-   reuse; they do not turn ordinary Development into a final evaluation.
+下表按仓库规则、项目、研究方向、具体实验的顺序排列。入口页说结论，细节链接到原文。不要把同一份实验表复制到每一层。
 
-Dynamic results, route names, and successor decisions do not belong in
-`AGENTS.md`. Closed work is indexed in `experiments/index.jsonl` and preserved
-by the archive tag documented in [history-index.md](history-index.md).
+| 读者的问题 | 更新哪里 |
+| --- | --- |
+| 仓库有哪些长期规则？ | [AGENTS.md](../AGENTS.md)。不在这里维护实验排名、路线名单或下一轮计划。 |
+| 现在能用什么？还缺什么？ | [项目状态](PROJECT_STATE.md)。说明入口、限制，指向研究取舍。 |
+| 几个方向之间怎么选？ | [研究决定](CURRENT_DECISION.md)。说明继续、暂停或放弃的理由。 |
+| 这个方向下一步做什么？ | `research/active/<route>/CURRENT.md`。写明问题、保留的对照、最近决定、下次怎么验证，以及仍有效的授权、预算和停止条件。 |
+| 数字从哪来？怎么复现？ | 同目录的 `README.md` 带读者找到脚本、实验方案、结果和运行记录。旧代码见[历史索引](history-index.md)。 |
+| 现场怎样操作？ | 更新[相应指南](README.md)，用界面上的按钮原名，写出成功和失败时分别会看到什么。 |
 
-## Process value
+## 怎样把结果写明白？
 
-Keep a research procedure when its concrete decision benefit or named material
-risk justifies the effort. When it delays useful work without changing a decision,
-simplify, replace, or retire the local procedure in the owning policy. State the
-reason in the existing change/result note; do not add a routine meta-review,
-new checklist, or approval gate. Preserve evidence identity and protected
-blind/final boundaries.
+- “54.7%，第一”没有说清好坏。可以写：“在 117 个模拟可避事件中，64 个迟报或漏报，比 v11 少 14 个，但每公里误报帧数从 37.5 增到 112.6。”[原例](../research/active/egoclear-v0/CURRENT.md)
+- “手机上验证通过”容易让人以为有人戴着眼镜走过。可以写：“手机回放了 5 段旧录像，还没接眼镜实时测试。”[原例](../research/active/hardware-bringup/DIRECTION_A_APP_INTEGRATION_20261118.md)
+- “已接入”要说明接在哪儿：默认功能、单独的调试页，还是另一个 App。没有测过就写没测过；`UNKNOWN` 是无法判断，不是没有障碍。
 
-Apply the 2026-10-01 execution clarification: fast-lane work needs a short result
-in an existing record, not a protocol/audit/report bundle. Reuse known context and
-input records. Investigate promising public-data leads first; deepen file, license
-and task-fit checks as actual use requires, preserving access/use restrictions.
-Define controls by their concrete trigger; do not turn every possible limitation
-into a prerequisite. Judge this simplification by visible results and useful next
-decisions, not by adding workflow tests, review rounds or process scorecards.
+## 更新当前页，别把它写成流水账
 
-Current pages contain capability, baseline, bottleneck, next check, outcome
-decisions, and essential boundaries. Keep chronological increments in owning
-results/ledgers or exact Git history; replace superseded current prose rather
-than append another result chain. Project state routes work; cross-route
-decisions set priorities; each route owns its evidence details.
+只在接受、结束或搁置一项结果时更新相应结论。把已经过时的判断替换掉，同时改动受影响的入口。旧限制写清属于哪次实验；历史快照里的一句“待处理”不能推翻后来的决定。未提交的文件和临时目录不能充当已采纳的结论。
 
-For handoff, keep one current statement of the active question, retained baseline,
-effective authorization/budget and stop scope, latest decision, and next executable
-step or material pending decision. Target roughly 3 KiB per current page; the hard
-limits below are ceilings, not a reason to retain superseded chronology. Project
-state routes to the cross-route decision, which routes to detailed route evidence.
-Update affected entries together; label old restrictions by their run rather than
-leaving them as current prohibitions. Preserve clean prior text in exact Git history
-(record its revision when compacting), and preserve result reports and payloads.
+压缩前若原文已提交，记下 Git 修订号即可。若已有未提交改动，先按原始字节留存，另存包含既有差异的历史快照，不把别人的差异混进整理提交。保留原始结果、失败记录和本地文件。按具体路径分别暂存相关文档、实验和工具。
 
-## Budgets
+### 什么时候需要更多记录？
 
-- one active directory per explicitly parallel product line under
-  `research/active/`;
-- `AGENTS.md` at most 120 lines and 8 KiB;
-- `docs/PROJECT_STATE.md` and `docs/CURRENT_DECISION.md` each at most 200 lines
-  and 20 KiB;
-- each route `CURRENT.md` at most 150 lines and 16 KiB;
-- `DEVELOPMENT_LOG.md` at most 200 lines and 100 KiB;
-- no generated dataset ledger, checkpoint, model, APK, or raw result in tracked
-  source;
-- no machine-specific absolute path in hot documentation or active route files;
-- new multi-experiment subtopics under active routes must live in dedicated topic
-  subdirectories (e.g. `math_theory/`, `cane_blind_band_probe/`) instead of
-  flattening dated scripts and reports into the route root; retained/closed routes
-  stay path-stable to preserve historical reproducibility and are labeled in
-  `PROJECT_STATE.md`, `CURRENT_DECISION.md` and `docs/README.md`.
+按[研究流程](../research/WORKFLOW.md)和 2026-10-01 的说明，日常探索在现有记录里补一段结果即可，不另建方案、审计、报告三套文件。先复用已有背景和输入记录。公开数据线索可以先查，实际使用前按用途核对文件、许可和适用范围，遵守访问与使用限制。
 
-Run `scripts/check_project_structure.ps1` after layout changes and
-`scripts/check_docs_index.ps1` after editing hot navigation. For wording-only
-changes, inspect the scoped diff and document budgets; do not trigger a full
-knowledge refresh, archive audit, or unrelated route checks.
+如果一项流程既不影响决定，也防不住具体风险，在负责它的规则里简化、替换或取消，并在原记录里交代理由。不另加例行审批、打分或检查轮次。复用数据仍要说明来源和以前做过哪些实验。普通开发不等于正式评测；涉及受保护的盲测、最终结论或外部操作时，按[相应规则](formal/RESEARCH_GOVERNANCE.md)执行。
 
-## Maintenance clarification (2026-09-24)
+## 篇幅和目录
 
-Enforce the hot-page budgets above, not an arbitrary total count of operational
-guides. `scripts/research` contains tracked, used research helpers; its directory
-name is not evidence of an obsolete research route. Preserve its code and tests.
-Historical current snapshots retain old decisions and pending messages; read the
-short current first. A pending line in a snapshot does not reopen a fixed issue.
-When compacting a dirty current, preserve the original bytes and move its pre-existing
-diff into the historical snapshot without staging that diff as maintenance work.
+当前页尽量控制在 **3 KiB 左右**。下面是上限，不是要写满的篇幅。按 2026-09-24 的说明，限制的是常用页长度，不是操作指南总数。
 
-## Work in progress
+| 文件 | 最多行数 | 最大体积 |
+| --- | ---: | ---: |
+| `AGENTS.md` | 120 | 8 KiB |
+| `docs/PROJECT_STATE.md`、`docs/CURRENT_DECISION.md`（每份） | 200 | 20 KiB |
+| 各方向 `CURRENT.md` | 150 | 16 KiB |
+| `DEVELOPMENT_LOG.md` | 200 | 100 KiB |
 
-Uncommitted files and untracked candidate directories are not authority. Update
-the compact current only in the scoped delivery that accepts, closes, or parks
-the result. Stage route, documentation, and tooling batches by exact path so
-parallel work is neither absorbed nor silently reclassified.
+- 每条明确并行的产品线在 `research/active/` 下用一个目录。一个新课题包含多次实验时，把脚本和报告放到主题子目录，例如 `math_theory/`。不要在根目录逐日堆文件。
+- 已结束或暂停的方向保留原路径，在项目状态、研究决定和文档导航中标明状态。`scripts/research/` 仍有在用的脚本和测试，不能凭目录名判断过时。
+- 常用页面和研究目录不写本机专属绝对路径。生成的数据清单、检查点、模型、APK 和原始结果不进源码目录，按[本地目录说明](LOCAL_ARTIFACTS.md)保存。
+
+## 改完怎么检查？
+
+只改措辞看相关差异和篇幅。改了常用入口，运行 `pwsh -NoProfile -File scripts/check_docs_index.ps1`，另查页内跳转。调整目录再运行 `pwsh -NoProfile -File scripts/check_project_structure.ps1`。不为改文字重建知识库、审计全部归档或重跑无关实验。

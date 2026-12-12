@@ -1,86 +1,57 @@
-# Code map
+# Code map · 从界面找到代码
 
-[Documentation map](README.md) · [Current priorities](PROJECT_STATE.md) · [Script index](../scripts/README.md)
+[Build the app](QUICKSTART_EN.md) · [中文快速开始](QUICKSTART_ZH.md) · [All guides](README.md) · [Scripts](../scripts/README.md)
 
-## Repository layout
+## 从首页按钮开始 / Home screen
 
-| Location | What belongs here |
+先看 [FeatureScreen](../core/ui/src/main/java/com/linnan/blindassist/ui/compose/FeatureScreen.kt) 怎么画按钮，再看 [MainActivity](../app/src/main/java/com/linnan/blindassist/MainActivity.kt) 把点击交给谁。按钮里的 `onOpenCamera` 这个名字容易误导：现在点“开始辅助”打开的是硬件辅助页，不是手机相机。
+
+| Screen | Where to start | Follow the data |
+| --- | --- | --- |
+| 开始辅助 · Start assist | [HardwareDemoActivity](../app/src/main/java/com/linnan/blindassist/HardwareDemoActivity.kt) | [H3 range input](../core/device/src/main/java/com/linnan/blindassist/device/glasses/H3RangeAdapter.kt) · [Local model and fallback](../core/device/src/main/java/com/linnan/blindassist/device/glasses/HardwareLocalRuntime.kt) |
+| 融合演示 · Fusion demo | [MobileFusionActivity](../app/src/main/java/com/linnan/blindassist/MobileFusionActivity.kt) · [Screen and switches](../app/src/main/java/com/linnan/blindassist/MobileFusionScreen.kt) | [Input timing](../app/src/main/java/com/linnan/blindassist/MobileFusionInputBuffer.kt) · [Fusion and confirmation](../app/src/main/java/com/linnan/blindassist/MobileFusionSession.kt) · [Demo rules and feedback](../app/src/main/java/com/linnan/blindassist/MobileFusionDemo.kt) |
+| 数据采集 · Collect RGB + ToF + IMU | [PhoneCaptureActivity](../app/src/main/java/com/linnan/blindassist/PhoneCaptureActivity.kt) · [Screen and buttons](../app/src/main/java/com/linnan/blindassist/PhoneCaptureScreen.kt) | [Connection and recording](../core/device/src/main/java/com/linnan/blindassist/capture/PhoneCaptureController.kt) · [Files](../core/device/src/main/java/com/linnan/blindassist/capture/PhoneCaptureStore.kt) · [Background ZIP export](../app/src/main/java/com/linnan/blindassist/CaptureExportService.kt) |
+| 设置 · Settings | [SettingsScreen](../core/ui/src/main/java/com/linnan/blindassist/ui/compose/SettingsScreen.kt) | [Preferences and UI state](../feature/assist/src/main/java/com/linnan/blindassist/ui/BlindAssistViewModel.kt) |
+
+**A camera preview does not mean camera-based alerts.** With H3 firmware, Start assist uses range readings. Camera-based assist and offline replay use the [session controller](../feature/assist/src/main/java/com/linnan/blindassist/runtime/AssistRuntimeController.kt), [risk analysis](../core/assist/src/main/java/com/linnan/blindassist/risk/RiskAnalyzer.kt) and [feedback planner](../core/assist/src/main/java/com/linnan/blindassist/feedback/FeedbackPlanner.kt). The fusion demo has its own alert rules.
+
+## 实验代码在哪里？ / Experiments
+
+| Experiment | Implementation | What was tested? |
+| --- | --- | --- |
+| Atom camera and phone fusion | [Preview](../app/src/main/java/com/linnan/blindassist/vision/AtomPreviewPixels.kt) · [DAV2](../app/src/main/java/com/linnan/blindassist/vision/Dav2DepthRuntime.kt) · [UniDepth](../app/src/dav2Snpe/java/com/linnan/blindassist/vision/UniDepthSnpeRuntime.kt) | [Hardware and calibration](../research/active/hardware-bringup/CURRENT.md) |
+| EgoGeom, **debug only** screen | [Phone camera and IMU](../app/src/debug/java/com/linnan/blindassist/debug/EgoGeomWearableDemoActivity.kt) · [QNN runtime](../app/src/dav2Snpe/java/com/linnan/blindassist/vision/EgoGeomQnnRuntime.kt) · [Temporal geometry](../core/vision/src/main/java/com/linnan/blindassist/vision/egogeom/EgoGeomTemporalBevV3.kt) · [Risk engine](../core/vision/src/main/java/com/linnan/blindassist/vision/egogeom/EgoGeomWearableRiskEngine.kt) | [EgoGeom-Omni](../research/active/egogeom-omni-v0/CURRENT.md) |
+| EgoClear, **separate app** | [EgoClearDemoActivity](../apps/demos/egoclear-demo-app/src/main/java/com/linnan/blindassist/egoclear/demo/EgoClearDemoActivity.kt) | [Camera-only alerts](../research/active/egoclear-v0/CURRENT.md) |
+
+Earlier studies: [DTR baselines](../research/active/dtr-r0/CURRENT.md) · [Alert timing and memory (closed)](../research/active/walk-alert-r0/CURRENT.md) · [L10 destination guidance (paused)](../research/active/l10-r0/CURRENT.md). For files no longer in the checkout, use the [history index](history-index.md).
+
+## 模块和测试 / Android modules
+
+[settings.gradle.kts](../settings.gradle.kts) maps Gradle module names to directories. [app/build.gradle.kts](../app/build.gradle.kts) defines the main app's versions, build types, optional runtimes and dependencies.
+
+| Directory | What belongs here |
 | --- | --- |
-| `app/`, `core/`, `feature/` | Main Android application and shared modules; ownership below |
-| [apps/](../apps/README.md) | Isolated benchmark, canary, demo and candidate applications |
-| `research/active/` | Route-owned source, protocols and result records; enter through the route current below |
-| [research/knowledge/](../research/knowledge/README.md) | Reusable sources, mechanisms and their route-specific use |
-| [scripts/](../scripts/README.md), [tools/](../tools/README.md) | Build, maintenance and research command entry points; [shared research helpers](../scripts/research/README.md) have their own index |
-| [config/](../config/README.md) | Environment examples, dependency specifications and the public asset manifest; local values use ignored overrides |
-| `data/` | Asset policies, profiles and compact dataset-ledger metadata; raw datasets live under `artifacts.local/` |
-| [docs/](README.md) | Shared operating guides and project navigation |
-| `experiments/` | Historical lookup index and tracked acquisition specifications such as [City collection](../experiments/city-field/README.md); see [history](history-index.md) for archived source |
-| `artifacts.local/` | Ignored datasets, models, evidence, APKs, caches and temporary outputs; see [storage routing](LOCAL_ARTIFACTS.md) |
+| `app/` | Application entry points, manifest, packaged assets, hardware screens and fusion sessions |
+| `feature/assist/` | Assist sessions, navigation and preferences |
+| `core/assist/` | Risk, guidance and feedback decisions |
+| `core/vision/` | Detection, image processing and EgoGeom calculations |
+| `core/device/` | Camera, sensor and network adapters; recording and storage |
+| `core/ui/` | Shared UI state, Compose screens and controls |
+| `core/ustrf/` | Experimental geometry, risk fields and traces |
+| [apps/](../apps/README.md) | Separate demos, small device tests, benchmarks and candidate apps |
 
-## Android modules
+Look for unit tests in the module's `src/test/` and device tests in `src/androidTest/`. For example, after changing a calculation in `core/vision/`:
 
-| Module | Ownership |
-| --- | --- |
-| `app/` | Application shell, manifest, packaged assets, phone capture and mobile fusion entry points |
-| `feature/assist/` | Assist-session coordination and feature UI |
-| `core/assist/` | Pure risk and guidance logic |
-| `core/vision/` | Detection and vision-facing interfaces |
-| `core/device/` | Camera, sensor, and Android platform adapters |
-| `core/ui/` | Shared UI state and rendering |
-| `core/ustrf/` | USTRF research geometry, risk-field and trace logic |
-| `apps/` | Explicit benchmark, canary, demo and candidate modules; results do not automatically change the main app |
+```powershell
+pwsh -NoProfile -File scripts/run_android_gradle.ps1 :core:vision:testDebugUnitTest
+```
 
-[settings.gradle.kts](../settings.gradle.kts) owns Gradle module names and their
-physical paths. Build variants and app dependencies live in
-[app/build.gradle.kts](../app/build.gradle.kts).
+For behavior that depends on a phone, use the [device guide](DEVICE_REGRESSION.md). To check a recording, follow the [capture guide](PHONE_DATA_CAPTURE.md).
 
-## Find the implementation
+## 其他目录 / Other directories
 
-| Change | Start in |
-| --- | --- |
-| Home navigation and app composition | [MainActivity](../app/src/main/java/com/linnan/blindassist/MainActivity.kt) |
-| Phone capture screen and session | [PhoneCaptureActivity](../app/src/main/java/com/linnan/blindassist/PhoneCaptureActivity.kt), [PhoneCaptureController](../core/device/src/main/java/com/linnan/blindassist/capture/PhoneCaptureController.kt) |
-| Capture files and background ZIP export | [PhoneCaptureStore](../core/device/src/main/java/com/linnan/blindassist/capture/PhoneCaptureStore.kt), [CaptureExportService](../app/src/main/java/com/linnan/blindassist/CaptureExportService.kt) |
-| Mobile fusion experiment | [MobileFusionSession](../app/src/main/java/com/linnan/blindassist/MobileFusionSession.kt), [MobileFusionActivity](../app/src/main/java/com/linnan/blindassist/MobileFusionActivity.kt) |
-| RGB preview pixels and depth runtimes | [AtomPreviewPixels](../app/src/main/java/com/linnan/blindassist/vision/AtomPreviewPixels.kt), [Dav2DepthRuntime](../app/src/main/java/com/linnan/blindassist/vision/Dav2DepthRuntime.kt), [UniDepthSnpeRuntime](../app/src/dav2Snpe/java/com/linnan/blindassist/vision/UniDepthSnpeRuntime.kt), [EgoGeomQnnRuntime](../app/src/dav2Snpe/java/com/linnan/blindassist/vision/EgoGeomQnnRuntime.kt) |
-| EgoGeom Kotlin temporal BEV & wearable risk engine | [EgoGeomTemporalBevV3](../core/vision/src/main/java/com/linnan/blindassist/vision/egogeom/EgoGeomTemporalBevV3.kt), [EgoGeomWearableRiskEngine](../core/vision/src/main/java/com/linnan/blindassist/vision/egogeom/EgoGeomWearableRiskEngine.kt), [EgoGeomWearableDemoActivity](../app/src/debug/java/com/linnan/blindassist/debug/EgoGeomWearableDemoActivity.kt) |
-| Assist lifecycle and effects | [AssistRuntimeController](../feature/assist/src/main/java/com/linnan/blindassist/runtime/AssistRuntimeController.kt) |
-| Risk decisions and feedback policy | [RiskAnalyzer](../core/assist/src/main/java/com/linnan/blindassist/risk/RiskAnalyzer.kt), [FeedbackPlanner](../core/assist/src/main/java/com/linnan/blindassist/feedback/FeedbackPlanner.kt) |
-| H3 connection and local hardware runtime | [H3RangeAdapter](../core/device/src/main/java/com/linnan/blindassist/device/glasses/H3RangeAdapter.kt), [HardwareLocalRuntime](../core/device/src/main/java/com/linnan/blindassist/device/glasses/HardwareLocalRuntime.kt) |
-
-Tests live in each owning module's `src/test/` and, where present,
-`src/androidTest/`. Run the affected module through
-[run_android_gradle.ps1](../scripts/run_android_gradle.ps1); use
-[device regression](DEVICE_REGRESSION.md) for device-dependent behavior.
-
-## Research
-
-| Working area | Start here |
-| --- | --- |
-| EgoGeom-Omni wearable geometry foundation (with/without ToF) | [EgoGeom-Omni current](../research/active/egogeom-omni-v0/CURRENT.md) → [route index](../research/active/egogeom-omni-v0/README.md) |
-| EgoClear pure-vision collision perception | [EgoClear current](../research/active/egoclear-v0/CURRENT.md) → [route index](../research/active/egoclear-v0/README.md) |
-| Sensor capture, calibration, firmware and mobile-fusion evidence | [Hardware current](../research/active/hardware-bringup/CURRENT.md) → [hardware ledger](../research/active/hardware-bringup/README.md) |
-| Forward obstacle perception and retained DTR work | [DTR current](../research/active/dtr-r0/CURRENT.md) → [DTR ledger](../research/active/dtr-r0/README.md) |
-| Closed alert-policy & multi-frame memory exploration | [Walk-alert summary (closed)](../research/active/walk-alert-r0/STAGE_SUMMARY_20261117.md) |
-| Paused ten-meter goal-completion work | [L10 current](../research/active/l10-r0/CURRENT.md) → [L10 ledger](../research/active/l10-r0/README.md) |
-
-These are stable directory names, not a shared project version or a declaration
-that all routes are advancing. Each `CURRENT.md` owns its present status;
-the [cross-route decision](CURRENT_DECISION.md) sets priorities.
-Closed modules and their exact historical paths are searchable in
-[experiments/index.jsonl](../experiments/index.jsonl) and preserved at the archive tag documented in
-[history-index.md](history-index.md).
-
-## Stable tooling
-
-- [tools/ba.ps1](../tools/ba.ps1): profile-aware setup, doctor, smoke, real-input materialize,
-  synthetic run, and cleanup
-- [scripts/run_android_gradle.ps1](../scripts/run_android_gradle.ps1): Android/Gradle execution
-- [tools/knowledge.py](../tools/knowledge.py): retrieve route context and reusable research knowledge
-- [tools/data/generate_dataset_ledger.py](../tools/data/generate_dataset_ledger.py): regenerate the externalized dataset
-  ledger and compact summaries
-- [scripts/check_project_structure.ps1](../scripts/check_project_structure.ps1): repository layout check
-- [scripts/check_docs_index.ps1](../scripts/check_docs_index.ps1): hot-document navigation check
-
-Environment examples start at [config/local.example.toml](../config/local.example.toml).
-For local paths and payload placement, use [Local artifacts](LOCAL_ARTIFACTS.md).
+- [scripts/](../scripts/README.md): Android, release and repository checks. [tools/](../tools/README.md): environment checks, data and research commands. [scripts/research/](../scripts/research/README.md): shared experiment helpers.
+- [config/](../config/README.md): configuration examples, dependency lists and the public asset manifest. Keep local overrides out of Git.
+- `research/active/`: code, protocols and results by topic. Start with the [current decisions](CURRENT_DECISION.md). [research/knowledge/](../research/knowledge/README.md) indexes papers and past attempts.
+- `experiments/`: [historical milestones](../experiments/index.jsonl) and collection plans such as [City](../experiments/city-field/README.md).
+- `data/`: policies and dataset summaries. Keep datasets, model files, caches and run outputs under [`artifacts.local/`](LOCAL_ARTIFACTS.md).

@@ -1,27 +1,14 @@
 # BlindAssist community launch kit
 
-Status: `current`
-
-Last verified: 2026-08-13
-
-This kit gives maintainers one honest technical story, reusable visuals, a real-
-device demo contract, and channel-specific copy. Replace every bracketed
-placeholder and complete the pre-publication checks before posting.
+Use this page to prepare a post or a captioned demo, not as a record of something already published. The original material dates to 2026-08-13. Check the current [app behavior](PROJECT_STATE.md), replace placeholders and verify the channel rules before posting.
 
 ## Positioning
 
-**One sentence:** BlindAssist is an open Android on-device assistive-perception
-prototype that publishes reproducible checks, provenance, negative results, and
-the limits of what its evidence can support.
+**One sentence:** BlindAssist is an open Android project that asks how a phone could warn someone about obstacles a cane might miss.
 
-**Contributor invitation:** We are looking for contributors in Android
-accessibility, on-device ML, reproducible evaluation, Linux build validation, and
-evidence-aware open-source maintenance—not coordinated stars.
+**Contributor invitation:** Can you follow the app with TalkBack, reproduce the build on Linux or explain a late alert? A concrete report is more useful than a star.
 
-**Public-value frame:** The project is aligned with UN SDG 10, Reduced
-Inequalities, by making assistive Android engineering and its limitations open to
-inspection and improvement. Alignment is a project intent, not proof of social or
-user outcome.
+**Public value:** We want to make accessibility engineering easier to study and improve. This supports the aims of UN SDG 10, Reduced Inequalities. It is a goal, not a measured social or user outcome.
 
 ## Reusable visuals
 
@@ -38,19 +25,16 @@ from the default app.
 ![BlindAssist evidence-to-authority boundary](assets/evidence-authority-boundary.svg)
 
 Download or link [the evidence boundary SVG](assets/evidence-authority-boundary.svg).
-The arrows are gated transitions, not an automatic maturity pipeline.
+A successful build does not tell us how well an alert works on a phone or how a person will respond to it.
 
 ## What the public project can and cannot claim
 
 ### It can demonstrate
 
-- a buildable Kotlin, Jetpack Compose, CameraX, and LiteRT/TFLite Android codebase;
-- on-device inference in the default camera flow;
-- deterministic risk, stabilization, UI, speech, and vibration paths;
-- public model identity, hashes, tests, CI, release verification, and research
-  contracts;
-- preserved failures, `UNKNOWN`, and explicit separation of research from product
-  authority.
+- A Kotlin and Compose app with separate basic range alerts, recording and fusion screens. [Watch for differences between modes](DEMO_GUIDE.md).
+- On-device camera inference where enabled. With H3 firmware, **Start assist** uses range data even if a camera preview is visible.
+- How to check the version and identity of a packaged model, repeat a test or investigate an experiment that failed.
+- What the interface does when the system cannot tell whether an obstacle is present (`UNKNOWN`).
 
 ### It cannot currently claim
 
@@ -66,7 +50,7 @@ The arrows are gated transitions, not an automatic maturity pipeline.
 
 ## Three contribution calls
 
-Keep the live URLs in posts rather than copying issue descriptions:
+These three examples come from the original campaign. Check their status and use the live queue below to find open work:
 
 1. [Add regression fixtures for the community documentation entry pages](https://github.com/violetljj/blind-assist/issues/27).
 2. [Extend the deterministic bilingual accessibility-string guard](https://github.com/violetljj/blind-assist/issues/28).
@@ -87,7 +71,7 @@ demo. Record a fresh session on a named Android device and released commit/tag.
 - Use a scene that contains no faces, private documents, precise location, voices,
   or bystander data.
 - Show the device model, Android version, app tag or commit, and whether the input
-  is CameraX or an isolated local stream.
+  comes from H3 range data, the Atom/H3 fusion demo, CameraX or another named source.
 - Keep the system status bar visible unless it exposes private data.
 - Record one continuous take; cuts may shorten loading only and must not hide a
   failure or replace the model output.
@@ -99,12 +83,12 @@ demo. Record a fresh session on a named Android device and released commit/tag.
 
 | Time | Screen | Voice-over / caption |
 | --- | --- | --- |
-| 0–8 s | Repository title, device, tag/commit | “BlindAssist is an open Android on-device assistive-perception prototype.” |
-| 8–22 s | Launch app; show camera permission and safety wording | “The default flow runs camera inference locally and keeps research features isolated.” |
-| 22–45 s | One consented, low-risk camera scene; show visible detection/risk state | “UI, speech, and vibration are driven by deterministic state and feedback policies.” |
-| 45–60 s | Repository tests, model card, or evidence map | “The project publishes provenance, checks, negative results, and `UNKNOWN` instead of turning a demo into a safety claim.” |
-| 60–78 s | `good first issue` queue | “We are looking for Android accessibility, on-device ML, and reproducible-evaluation contributors.” |
-| 78–90 s | Limitation card | “This is not a certified mobility device and does not replace a cane, guide dog, training, or judgment.” |
+| 0–8 s | Device, app commit and connected boards | “Can a phone warn about obstacles a cane might miss? Here's what our prototype does today.” |
+| 8–22 s | Launch the app and tap Start assist | “Opening the home screen doesn't start the sensors. This button starts a session.” |
+| 22–45 s | With the sensor still, move a box into view; show the actual reading and response | “You can see the camera view. In this mode the alert comes from the range sensor, not the image.” |
+| 45–60 s | End the session and show a related test or report | “A response to this box doesn't tell us how often the phone will miss a real obstacle.” |
+| 60–78 s | One open issue | “We'd like help checking what TalkBack announces when the connection drops.” |
+| 78–90 s | Limitation card | “This is a research prototype. It cannot replace a cane, guide dog, mobility training or judgment.” |
 
 ### Required public metadata
 
@@ -120,7 +104,7 @@ Device model:
 Android version:
 BlindAssist commit or tag:
 Recording date (UTC):
-Input route: CameraX / isolated local stream
+Input route: H3 range / Atom + H3 fusion / CameraX / other (specify)
 Speech enabled: yes / no
 Vibration enabled: yes / no
 Video edits: none / loading-only cuts described here
@@ -142,34 +126,37 @@ Limitations: https://github.com/violetljj/blind-assist/blob/master/docs/COMMUNIT
 
 ### V2EX · 分享创造
 
-**Title:** 我把一个端侧助盲感知 Android 原型开源了，也把失败结果和证据边界一起公开
+**Title:** 画面里有障碍，手机为什么没响？我把眼镜避障原型开源了
 
 **Body:**
 
-> BlindAssist 是我在西安电子科技大学广州研究院读研期间持续开发的 Android 端侧辅助感知项目。它组合了 CameraX、本地 LiteRT/TFLite 推理、Jetpack Compose、语音和震动反馈。
+> 眼镜上的相机还在传画面，测距板却断了。这时，手机应该说什么？
 >
-> 我更想分享的不是“AI 助盲神器”，而是项目如何公开记录模型来源、可复现检查、失败结果和 `UNKNOWN`，并明确区分代码可运行、真机验证、产品权限与安全结论。
+> 我在西安电子科技大学广州研究院读研期间做了 BlindAssist。打开“开始辅助”，你能看到相机画面，但用现在的硬件，决定要不要提醒的是测距板。板子掉线后，哪怕预览丝毫不卡，也不能让人把安静理解成前面没东西。
 >
-> 三分钟英文 Quick Start：https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md
-> 真实设备演示：[DEMO_URL]
-> 新手任务：https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
+> 我把 Android 代码、真机检查方法和没奏效的实验都放到了仓库。想请用 TalkBack 的开发者帮忙听听，断线和恢复时的提示够不够清楚。没有眼镜也可以试试构建，告诉我哪一步没跑通。
 >
-> 目前尤其希望得到 Android accessibility / TalkBack、on-device ML、Linux 构建和 reproducible evaluation 方面的代码审查与贡献。它不是安全认证设备，也不替代盲杖、导盲犬、训练或人工判断。欢迎指出构建复现问题和证据边界问题。
+> [中文快速开始](https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_ZH.md) · [适合第一次参与的问题](https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)
+>
+> 设备演示：[DEMO_URL]
+>
+> 目前是研究原型，不能代替盲杖、导盲犬、出行训练或个人判断。
 
 If the post is primarily promotional rather than a technical “show and tell,” use
 V2EX's promotion area instead of disguising it as discussion.
 
 ### Reddit · r/androiddev monthly showcase
 
-**Title:** BlindAssist — an open on-device Android assistive-perception prototype that publishes failures and evidence boundaries
+**Title:** BlindAssist — how should an Android app announce a lost sensor connection?
 
 **Body:**
 
-> I am a graduate student working on BlindAssist, a Kotlin/Compose/CameraX Android prototype for on-device perception and accessible feedback.
+> I'm a graduate student building a Kotlin/Compose prototype for obstacle alerts. Our camera and range sensor stream independently. In the basic alert mode, a perfectly smooth camera view can outlive the distance readings that drive alerts.
 >
-> The unusual part is not a claim that the app makes mobility safe. The repository publishes model provenance, deterministic checks, negative research results, and the boundary between code evidence, device evidence, and product authority. Research and benchmark apps cannot silently replace the default app.
+> I'd especially like feedback on how we expose that change to TalkBack users without repeating the warning on every frame. The repo includes the Compose screens, tests and notes on what we haven't tried on a phone yet.
 >
-> 3-minute quick start: https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md
+> Quick start: https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md
+>
 > 60–90 second real-device demo: [DEMO_URL]
 > Good first issues: https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
 >
@@ -180,33 +167,32 @@ self-promotion.
 
 ### Show HN
 
-**Title:** Show HN: BlindAssist – an Android assistive-perception prototype that publishes negative results
+**Title:** Show HN: BlindAssist – Android obstacle alerts from a wearable range sensor
 
 **Text:**
 
-> BlindAssist runs camera inference on-device and maps results into deterministic UI, speech, and vibration feedback. I built it as a graduate research project, but the main reason for sharing it is methodological: the repository preserves provenance, failed experiments, and `UNKNOWN`, and prevents research code from automatically gaining product or safety authority.
+> I built BlindAssist to investigate how a phone could warn about obstacles above cane height. It receives sensor readings over a local network and processes them on the phone.
 >
-> You can build the default Android app, inspect the packaged model identity, and reproduce the public checks. The short real-device demo is here: [DEMO_URL]. The three-minute source quick start is here: https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md.
+> One experiment tried keeping a short memory of obstacles. In simulation it reduced late alerts, but the simulated system could keep warning about pedestrians who had already moved away. We kept the experiment and its failure analysis in the repository, not in the default app.
 >
-> I am looking for technical critique and contributors in Android accessibility, on-device ML, and reproducible evaluation. This is not a certified mobility device and it does not replace established mobility aids or training.
+> You can build the app without the wearable. The live sensor demo needs the hardware. Demo: [DEMO_URL]. Build instructions: https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md
+>
+> I'd welcome feedback on accessible alerts and reproducible evaluation. This is a research prototype, not a substitute for mobility aids or training.
 
 Do not submit to Show HN until the English Quick Start and real-device demo URLs
 work without sign-in.
 
 ### 掘金 / 知乎 technical article
 
-Recommended title: **从 CameraX 到 TFLite，再到“不能声称安全”：一个端侧助盲原型的证据边界**
+Recommended title: **眼镜还在传画面，为什么手机不再提醒？从一次断线看 Android 避障原型的设计**
 
-Use five sections: default Android data flow; accessibility semantics and feedback;
-model identity and reproducible build; one preserved failed experiment; code →
-device → product authority. Include commands and diagrams from this repository.
-Do not paste the README or present a model metric as a user outcome.
+从两块板独立传数据讲起。先画出“开始辅助”和“融合演示”怎么用这些数据，再讲断线后界面和语音怎么变化。给出复现步骤、安装包版本和一次不理想的结果。最后指出哪一项还没在真机上试过，不要把模型分数写成用户体验。
 
 ### Accessibility / Android awesome-list pull request
 
 Use the list's own contribution format. A suitable description is:
 
-> [BlindAssist](https://github.com/violetljj/blind-assist) — an AGPL-3.0 Android on-device assistive-perception prototype with Compose accessibility semantics, reproducible checks, model provenance, and explicit evidence/safety boundaries.
+> [BlindAssist](https://github.com/violetljj/blind-assist) — an AGPL-3.0 Android research prototype for obstacle alerts, with Compose accessibility tests, model details and reports of both successful and failed experiments.
 
 Submit only where the list accepts active open-source Android projects in this
 scope. One normal pull request to one well-matched list is better than bulk
@@ -236,103 +222,41 @@ from a working contact address to `hello@ovio.org`.
 
 ### Lab, research institute, or course group
 
-> 我在维护开源项目 BlindAssist，现招募少量代码审查与复现贡献者，不组织统一点 star。适合的任务包括：检查 Compose/TalkBack 无障碍语义、补充确定性 Kotlin 单测、验证文档导航和复核端侧模型来源。每个任务都有精确文件、验收标准和命令，可独立署名提交 PR。项目是研究原型，不作安全或用户效果承诺。入口：https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
+> 我在做一个用眼镜和 Android 手机提醒前方障碍的开源原型，想找同学帮忙试两件事：开着 TalkBack 能不能顺利开始、结束辅助？换一台电脑能不能按说明把 App 编译出来？发现问题时，能说清卡在哪一步就很有帮助。也欢迎补测试、核对模型来源或直接提 PR。不需要集体点星，也不需要上路试用。[看看有哪些任务](https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)
 
 English version:
 
-> I maintain BlindAssist, an open-source Android assistive-perception research prototype, and I am looking for a small number of code-review and reproduction contributors—not coordinated stars. Current tasks cover Compose/TalkBack accessibility checks, deterministic Kotlin tests, documentation navigation fixtures, and on-device model provenance. Each issue names exact files, acceptance criteria, validation commands, forbidden scope, and an effort estimate, so contributors can submit an independently attributable PR. The project does not claim certified mobility safety or user outcomes. Start here: https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
+> I'm looking for help testing an open Android research prototype called BlindAssist. Can you start and stop a session with TalkBack? Can you build the app on a clean machine? A report of exactly where you got stuck is useful, as are tests, documentation fixes and reviews of model sources. There's no need to use the app for walking or to star the project. [Find a task](https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22).
 
 ## English technical article draft
 
-### From CameraX to on-device perception: why BlindAssist publishes what it cannot claim
+### When the picture is live but the range sensor is not
 
-BlindAssist is an open-source Android research prototype for on-device assistive
-perception. The default application combines CameraX, a packaged LiteRT/TFLite
-model, deterministic risk and stabilization logic, Jetpack Compose UI, speech,
-and vibration feedback. That description says what the code path contains. It
-does not say that the prototype makes independent mobility safe.
+A camera keeps streaming. A box is plainly visible on screen. The range sensor stops sending updates. What should the phone tell someone who can't see that screen?
 
-This distinction is the central engineering idea behind the project. A camera
-frame reaching a model, a test passing, and an APK running on a phone are useful
-forms of evidence, but they answer different questions. BlindAssist keeps those
-questions separate so that a successful demo cannot silently become a claim
-about user benefit or safety.
+BlindAssist is an Android research prototype. Its two boards send different signals over a local network. The distinction matters because a live preview can look reassuring even when the phone has lost the information it needs to give a warning.
 
-#### 1. A small, inspectable default path
+#### 1. Follow the button, not the preview
 
-The stable Android path is intentionally narrower than the research workspace.
-The app module owns the shell and packaged assets; feature and core modules own
-runtime coordination, pure assistive-risk logic, vision, device adapters, and UI
-state. Experimental benchmark and research applications remain isolated. A
-research result cannot replace the default model or feedback behavior merely
-because it looks promising in a notebook or offline replay.
+Tap **Start assist** and the app opens the hardware screen. With H3 firmware it uses range measurements for alerts. The camera supplies a preview. **Fusion demo** is a different screen that needs additional models and combines range and camera signals. The [code map](https://github.com/violetljj/blind-assist/blob/master/docs/CODE_MAP.md) links both buttons to their implementations.
 
-The public three-minute Quick Start lets a contributor clone the repository,
-run the supported preflight, and build the default app without first learning
-the research history. That is the first reproducibility target: another person
-should be able to identify the supported entry point and report the exact step
-that fails.
+#### 2. Treat missing information as a state
 
-Quick Start: https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md
+The phone can tell how long it has been since it received a reading. It cannot use that clock alone to tell when another device sampled it. When readings go stale, the system must stop relying on the last one. The important distinction for the listener is between “no alert right now” and “I can no longer tell.”
 
-#### 2. Deterministic feedback does not mean deterministic safety
+A Compose test can check the semantics of a control. To find out whether the transition makes sense when spoken, someone has to listen to TalkBack during that transition.
 
-Model outputs are mapped through explicit state and feedback policies before
-they reach the UI, speech, or vibration surfaces. This makes important behavior
-testable: contributors can inspect preset round trips, accessibility strings,
-state transitions, and the difference between an alert and continued
-monitoring.
+#### 3. Check what an improvement costs
 
-But deterministic code cannot remove uncertainty from the camera, scene,
-model, or device. `UNKNOWN` is therefore not treated as a negative observation.
-Likewise, “Monitoring” means that the current policy has not produced an alert;
-it does not mean that the environment is safe.
+In a [simulation of 373 events](https://github.com/violetljj/blind-assist/blob/master/research/active/walk-alert-r0/CURRENT.md), keeping a grid of recent obstacles reduced late warnings from 75 to 37 at the same distance threshold. False alerts rose from 22.6 to 70.1 per simulated kilometer. A pedestrian could leave the scene while a previous observation kept generating alerts. We did not adopt that grid.
 
-#### 3. Negative results are part of the public interface
+#### 4. Show what the test actually checked
 
-Open research is less useful when only successful experiments survive. The
-BlindAssist repository preserves failed evaluations and the boundary of what
-they invalidate. A candidate can improve one offline metric and still fail
-temporal, state-consistency, latency, or same-device requirements. Such a result
-may teach us something, but it does not receive default-app or product
-authority.
+A file hash identifies the detector bundled in an APK. A build confirms that the code compiles. A recording shows what happened on a particular phone. None tells us how often a blind pedestrian would get a useful warning in time. The prototype cannot replace a cane, guide dog, orientation and mobility training or human judgment.
 
-This is also why model provenance matters. The project records the identity and
-hash of packaged assets and keeps dataset or derived-model licensing questions
-separate from whether upstream source code is open. Reproducibility includes
-knowing what cannot yet be redistributed or promoted.
+#### 5. Try one thing
 
-#### 4. Code evidence, device evidence, and product authority
-
-BlindAssist uses three deliberately different questions:
-
-1. **Code evidence:** Can the source, tests, contracts, and packaged asset
-   identity be inspected and reproduced?
-2. **Device evidence:** Did the named commit and APK exercise the intended path
-   on a named Android device under a disclosed protocol?
-3. **Product authority:** Is there sufficient evidence and governance to make a
-   user-outcome, safety, or deployment claim?
-
-These are gated transitions, not an automatic maturity ladder. A real-device
-video can support a claim that a current interface path ran on that device. It
-cannot establish effectiveness for blind users, certify obstacle avoidance, or
-replace a cane, guide dog, orientation and mobility training, or human judgment.
-
-#### 5. What contributors can own
-
-The most useful early contributions are bounded and reviewable: verify the
-Quick Start on a clean host, add deterministic unit tests, extend bilingual
-accessibility checks, improve documentation navigation fixtures, or review
-model provenance. Each newcomer issue includes exact files, acceptance
-criteria, commands, forbidden scope, and an effort estimate.
-
-Good first issues: https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22
-
-BlindAssist is shared as an inspectable engineering and research project, not
-as an “AI mobility solution.” If you work on Android accessibility, on-device
-ML, reproducible evaluation, or evidence-aware open-source maintenance, the
-most valuable contribution is a reproducible finding or a focused PR—even when
-the finding is that something does not work yet.
+Follow the [quick start](https://github.com/violetljj/blind-assist/blob/master/docs/QUICKSTART_EN.md) on a clean machine. If something breaks, tell us which command failed and on what setup. For a small code change, start with [an open issue](https://github.com/violetljj/blind-assist/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22).
 
 ## Maintainer follow-through
 

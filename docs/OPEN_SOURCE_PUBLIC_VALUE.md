@@ -1,44 +1,26 @@
-# BlindAssist 开源公共价值说明
+# 为什么开源 BlindAssist？
 
-状态：current
+看到一次正确提醒很容易，弄清楚它为什么有时不响、有时又响个不停，才是这个项目想让别人也能参与的事。BlindAssist 公开 Android 实现、测试方法和失败记录。即使没有眼镜，你也可以从一段代码、一组对照结果或一次界面检查开始。
 
-最后核验：2026-08-12
+## 可以拿它做什么？
 
-## 项目使命
+- **学 Android 开发。** 从[首页按钮](CODE_MAP.md)一路看到硬件连接、判断和语音反馈。相机画面显示正常，为什么测距断开后不能继续提醒？[硬件指南](HARDWARE_OBSTACLE_DEMO.md)列出了这些状态。
+- **改进无障碍体验。** 用[真机检查方法](DEVICE_REGRESSION.md#无障碍回归矩阵)试一次从启动到结束辅助的完整操作。按钮够不够大、读屏顺序对不对、断线后听不听得懂，可以分别记录。
+- **复核算法取舍。** [多帧记忆实验](../research/active/walk-alert-r0/CURRENT.md)里，让系统记住刚看到的物体，确实能减少迟报。可行人走开后，提醒还在继续。仓库保留了这类没有采用的方案、比较条件和原始报告链接。
+- **检查随包文件。** [模型卡](MODEL_CARD.md)说明检测器从哪来、对哪些场景不可靠；[文件清单](../config/public_release_assets.json)记录文件大小和 SHA-256。[发布检查](RELEASE_AND_VERIFICATION.md)说明怎样核对手里的 APK。
 
-BlindAssist 是一个面向无障碍技术研究与工程学习的 Android 端侧辅助感知原型。项目探索如何在普通移动设备上组合 CameraX、本地视觉推理、可解释风险规则、语音、震动和界面反馈，并让实现、验证方法、失败证据和适用边界能够被外部审查与复现。
+## 哪些东西没有随代码公开？
 
-项目的公共利益意图对应联合国可持续发展目标 SDG 10“减少不平等”：通过公开可复核的 Android 无障碍工程、端侧机器学习和评测方法，降低外部学习、审查与参与门槛。该对应关系是项目方向，不是已经取得用户效果、社会影响或安全结果的证据。
+手机在本地计算，但眼镜会通过局域网传输画面和读数。[采集导出](PHONE_DATA_CAPTURE.md)的 ZIP 可能包含路人或私人信息。原始录像、设备日志、受限数据和实验模型不因开源就可以随意转发。第三方模型、数据、依赖和媒体仍按各自的[许可说明](../THIRD_PARTY_NOTICES.md)处理。
 
-本项目不是安全认证设备，也没有证明可以替代盲杖、导盲犬、人工判断或专业出行训练。公开项目的目标是推动可审查的工程与研究方法，而不是宣称已经取得真实用户安全效果。
+项目希望通过降低学习和参与门槛，支持联合国可持续发展目标 10“减少不平等”。这是目标，不能据此声称已有广泛采用或实际用户收益。项目没有取得安全认证；不能用它替代盲杖、导盲犬、专业出行训练或个人判断。
 
-## 可公开复用的产出
+## 怎样参与维护？
 
-- **端侧 Android 参考实现**：展示摄像头取流、本地模型推理、风险状态、TTS、震动和 Jetpack Compose 界面如何按稳定模块边界协作。
-- **可复现验证入口**：提供单元测试、静态检查、设备回归、同设备 benchmark 和证据收据入口，使贡献者能够区分代码通过、设备可运行、实验结果和产品安全主张。
-- **证据边界与失败治理**：记录数据来源、模型身份、协议、未评价项和负结果，避免把合成证据、模型共识、单设备结果或候选实验升级成部署和安全证明。
-- **端侧与隐私友好的方向**：正式 App 路径优先在设备本地完成推理；研究数据、下载、模型和机器产物保存在不提交的本地路径，并按来源和许可单独管理。
+[贡献指南](../CONTRIBUTING.md)列出适合入手的问题。维护工作包括整理问题、审查改动、补回归测试、核对依赖和许可、核实实验记录、修正文档和处理安全报告。
 
-## 预期受益者
-
-- 学习 Android、CameraX、Jetpack Compose 和端侧机器学习的学生与开发者；
-- 研究辅助技术、移动感知、可复现评测或人机交互的研究者；
-- 希望复用测试、证据治理和失败关闭方法的开源维护者；
-- 关注无障碍体验、误报漏报边界和负责任表述的审查者与贡献者。
-
-## 当前限制
-
-- 项目处于原型与研究阶段，没有临床、法规、真实用户安全或规模化部署认证。
-- 公开仓库的外部采用度仍有限；公共价值目前主要来自可复用的实现、协议和透明边界，而不是已证明的广泛影响。
-- 第三方模型、依赖、数据集、媒体和硬件资料不由 BlindAssist 重新授权；使用者必须遵守其各自条款。
-- 日期化实验和 benchmark 只支持其绑定设备、数据、版本和协议下的结论。
-
-## 开源维护与 Codex 使用计划
-
-开源支持将优先用于 issue 分类、pull request 审查、回归测试、依赖与许可证核验、文档同步、安全检查和可复现实验维护。具体输入、输出、权限、密钥和成效指标由 [Codex maintainer automation](CODEX_MAINTAINER_AUTOMATION.md) 约束；Codex 与其他自动化工具产生的修改仍需要通过仓库门禁和证据边界，模型输出本身不构成许可证、用户同意、设备测量或安全事实。
-
-这些承诺由可执行入口支撑：默认分支 CI 运行仓库、文档和开源就绪门；`config/public_release_assets.json` 绑定公开模型资产的来源、许可、大小和 SHA-256；tag Release 自动生成校验记录与 checksums。治理文件、模型身份或第三方 notice 独立漂移会使 CI 失败。
+Codex 等工具可以协助这些工作。[本地和 CI 检查](operations/CODEX_MAINTAINER_AUTOMATION.md)能发现缺失的文件、失效链接和部分模型文件变动，但工具输出不能代替授权、用户同意或设备测量。隐私和安全问题请[私下报告](../SECURITY.md)。
 
 ## Application summary (English)
 
-BlindAssist is an open-source Android prototype for on-device assistive perception and evidence-bounded accessibility research. It publishes a runnable mobile architecture, reproducible test and benchmark entry points, and governance methods that preserve provenance, negative results, and the distinction between engineering evidence and safety claims. The project is not a certified mobility aid and does not claim to replace a cane, guide dog, human judgment, or professional mobility training. Open-source support would be used for issue triage, code review, regression automation, dependency and license review, documentation maintenance, and security analysis.
+BlindAssist is an open Android prototype for studying obstacle alerts. Contributors can trace an alert from sensor input to spoken feedback, test the interface with a screen reader and inspect why an experiment was rejected. The project shares code and evaluation methods, not private recordings or a promise of safe navigation. Support would go toward issue triage, review, regression tests, dependency and license checks, documentation and security work.

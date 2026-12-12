@@ -1,52 +1,43 @@
-# 眼镜硬件接入路线
+# 眼镜怎么接手机
 
-## 独立实机准备路线
+**现在用两块板。** AtomS3R-M12 拍画面、测姿态，XIAO ESP32-S3 接 8×8 测距传感器。手机通过 Wi-Fi 分别收数据。这里的 H3 是 XIAO 上的固件，不是第三块板。
 
-AtomS3R-M12 + XIAO/多区 ToF + 手机的并行接入工作见
-[实机路线入口](../research/active/hardware-bringup/README.md) 和
-[当前接入状态](../research/active/hardware-bringup/CURRENT.md)。
-它独立保存固件、采集工具及证据，不修改避障模拟路线或 Android 默认行为。
-下文的旧 Atom + 单区 ToF4M 适配不能视作已支持多区 ToF/CNH。
+| 手上的设备 | 在 App 里从哪儿进 | 能做什么 |
+| --- | --- | --- |
+| Atom + XIAO，运行 H3 固件 | 首页 → [开始辅助](HARDWARE_OBSTACLE_DEMO.md#开始辅助) | 看画面，听基础测距提醒。画面不参与这项判断 |
+| 同一套设备 | 首页 → [数据采集](PHONE_DATA_CAPTURE.md) | 检查三路输入，保存原始数据，导出 ZIP |
+| 上述设备 + 兼容的手机和模型 | 首页 → [融合演示](HARDWARE_OBSTACLE_DEMO.md#融合演示) | 分别观察头部和身体前方的提醒 |
+| 旧 XIAO，运行 `tof_wifi` | 首页 → 开始辅助 | 兼容旧版 UDP 测距和 [A+LOCAL 实验](HARDWARE_OBSTACLE_DEMO.md#旧固件与电脑中转)，不能录 H3 数据 |
+| Atom + 单区 Unit ToF4M | 首页 → 旧版单区设备 | 读一个距离、检查视频，不能代替上面的 8×8 设备 |
 
-## 当前边界
+## 第一次连接
 
-Android App 中的“眼镜外界硬件连接”是统一外设入口。首个真实适配器为
-AtomS3R-M12 + Unit ToF4M：手机与设备加入同一局域网后，App 读取设备状态与单区
-ToF 距离，并验证 MJPEG 流端点可达。该入口不是蓝牙扫描器，也不表示其他眼镜硬件
-已经接入。
+1. **核对固件。** 相机板用 [atom_wifi](../research/active/hardware-bringup/firmware/atom_wifi/atom_wifi.ino)，测距板用 [tof_cnh_h3_wifi](../research/active/hardware-bringup/firmware/tof_cnh_h3_wifi/tof_cnh_h3_wifi.ino)。先前已配好这两块板就不用重刷。准备环境和编译方法见[实机接入说明](../research/active/hardware-bringup/README.md)。
+2. **让两块板和手机在同一网络。** 可用可信的局域网，或让两块板加入手机的 2.4 GHz 热点。首次配网用电脑通过 USB 写入，App 不能刷固件或改 Wi-Fi 密码。之后两块板只需供电，无需电脑转发。
+3. **检查设备是否真的在传数据。** 先关掉电脑预览和其他占用 H3 的程序。首页 → **数据采集 → 自动寻找设备**。看到相机画面、8×8 距离网格、姿态读数，且启用的输入都显示“已就绪”，才算接通。只找到地址不算。
+4. **选一个页面使用。** H3 同时只接受一个 TCP 客户端。要换到基础辅助，先返回首页；要换到融合演示，在采集页点 **打开融合实验**。录制中请先停止并保存。
 
-扫描/配对设备、网络发现、发送真实控制命令、采集外设数据或刷写固件都属于外部状态变更，必须先取得用户明确授权。
+配网工具 [provision_wifi.py](../research/active/hardware-bringup/host/provision_wifi.py) 从本地私有 JSON 读取 `ssid` 和 `password`；Atom 通过 USB OTG 连接时加 `--usb-otg`。双网络固件可用单组配置配合 `--slot 1` 添加热点，不覆盖槽位 0 的局域网。切换时机见[热点说明](PHONE_DATA_CAPTURE.md#切换网络)。
 
-## 可信资料
+**只连接获准使用的演示设备。** 局域网传输没有加密或设备身份认证。不要把密码、含密码的固件备份或原始画面提交到仓库。代人扫描、配对、发现设备、发控制命令、采集数据或刷写固件前，要取得明确授权。
 
-- 旧眼镜工程：`E:\linnan\glassses`
-- 参考资料：`E:\linnan\esp32参考资料`
-- 优先阅读：`services/audio_service.py`、`services/camera_service.py`、`services/microphone_service.py`、`stm32code/esp32_firmware_mic.ino`、`stm32code/speaker.cpp`
+## 找不到设备，先查哪一路
 
-不要将截断的 `glassses-main.zip`、失败克隆残留目录或临时恢复目录当作可信源码。
+| 现象 | 核对项 |
+| --- | --- |
+| 两块板都找不到 | 检查供电、2.4 GHz 和所在网络。自动发现用 UDP 3334；广播受限时，在采集页展开 **连接与备注**，填两块板各自的局域网 IPv4 地址 |
+| 找到 Atom，没有画面 | Atom 的画面来自 HTTP 81 的 `/stream`，不是手机相机。检查填的是不是相机板地址 |
+| 有画面，没有姿态 | BMI270 姿态走 Atom 的 TCP 3336。旧相机固件也可能被发现，但不一定提供姿态 |
+| 有画面，没有测距 | 查 XIAO 的供电、地址及 H3 占用情况。H3 用 **TCP 3335** 发送 64 区距离和回波直方图（CNH）；[旧固件](../research/active/hardware-bringup/WIRELESS_PROTOCOL.md)用的是 **UDP 3335**，端口号相同，数据不同 |
 
-## 迁移前的设计门槛
+## 旧版单区设备
 
-Android 侧按以下边界继续扩展，并保持无外设降级行为：
+在“眼镜外设连接中心”点 **连接设备**。[连接代码](../core/device/src/main/java/com/linnan/blindassist/device/glasses/GlassesConnectionRepository.kt)检查 `/api/status`、`/api/range` 和 MJPEG 端点，识别 `atoms3r_m12_tof4m_` 固件。视频可用后点 **使用眼镜实时画面**。这不是蓝牙配对页。
 
-- `GlassesConnectionRepository`：已实现 AtomS3R HTTP 状态、ToF 与 MJPEG 端点探测；
-  后续补设备发现、持续心跳与重连。
-- `GlassesControlChannel`：控制命令的协议抽象、超时和幂等性。
-- `GlassesFrameSource`：尚未实现；下一里程碑是 MJPEG 解码、设备时间戳、latest-only
-  背压和失效帧处理。
+[视频读取器](../core/device/src/main/java/com/linnan/blindassist/camera/AtomS3rMjpegFrameSource.kt)只保留最新的完整 JPEG。图像进入与手机相机相同的检测和提醒流程。单区 ToF 的距离、有效性和时间随帧保存，不参与风险判断。设备时间未映射到手机时钟（`EXTERNAL_DEVICE_MONOTONIC_UNMAPPED`），不能直接相减来算延迟。
 
-## AtomS3R 实时画面路线
+## 查实现和历史资料
 
-Android 已增加 `GLASSES_HARDWARE` 输入源与 `AtomS3rMjpegFrameSource`。设备页在
-连接成功且 MJPEG 端点可达后，可启动外设实时画面；帧沿与 CameraX 相同的
-`FrameSource -> ObjectDetector -> AssistSessionCoordinator` 路线进入现有检测、风险、
-语音和震动链路。读取线程只保留最新的完整 JPEG，解码/推理落后时覆盖旧帧，不积压
-历史画面。
-
-每个 MJPEG part 的固件 header 与 JPEG 一起解析，至少保留帧序号、设备 capture 时间、
-ToF 时间、有效性、距离和 ToF age。AtomS3R 时间属于
-`EXTERNAL_DEVICE_MONOTONIC_UNMAPPED`，未完成手机—设备单调时钟映射前，不得与 Android
-elapsed realtime 直接比较；风险事件时间继续使用手机 decision clock。ToF 当前仅作为
-逐帧绑定元数据保留，不参与风险阈值或空间融合，相机—ToF 标定仍处于暂停状态。
-
-旧工程中的 TCP PCM / MJPEG 协议仅作实验参考，不能直接视为 Android 产品接入方案或可靠性结论。先完成威胁建模、权限设计、离线降级和可测试接口，再决定是否复用协议。
+- [当前实机进展](../research/active/hardware-bringup/CURRENT.md) · [数据格式](../research/active/hardware-bringup/PROTOCOL.md) · [网络安全边界](THREAT_MODEL.md)
+- 追溯旧工程时，工作区的 `glassses`、`esp32参考资料` 只是参考入口。先看 `services/` 下的 `audio_service.py`、`camera_service.py`、`microphone_service.py` 和 `stm32code/` 下的 `esp32_firmware_mic.ino`、`speaker.cpp`。不要用不完整的 `glassses-main.zip`、失败克隆或临时恢复目录代替源码。
+- 旧 TCP 音频和视频协议不能直接用于新设备。扩展控制命令时先处理权限、超时、重复发送和断线；没有外设时，App 仍应能正常打开并说明哪些功能不可用。

@@ -1,60 +1,92 @@
-# 真机回归说明
+# 把 APK 装到手机上，检查改动是否生效
 
-当一次变更需要在 APK 交付或发布前留下边界清晰的真机证据时，使用 `scripts/run_device_regression.ps1`。该脚本的范围刻意保持克制：验证安装、启动、包状态，并采集可重复对比的设备快照；这些原始证据默认不进入 Git。
+**只想试用或验收当前首页，不要运行 `run_device_regression.ps1`。** 它会清空应用数据和设备日志，
+还会找旧版的“使用手机摄像头”按钮。现在首页的“开始辅助”打开的是硬件辅助页。
+[旧脚本的适用范围](#旧版手机相机回归脚本)见文末。
+
+## 安装并核对版本
+
+手机至少需要 Android 8.0（API 26）。电脑装好 Android SDK Platform-Tools。打开手机的 USB 调试，用数据线连接电脑，在 PowerShell 7 中运行：
 
 ```powershell
-.\scripts\run_device_regression.ps1 -ApkPath .\app\build\outputs\apk\debug\app-debug.apk
+adb devices -l
 ```
 
-脚本要求当前只有一台在线 ADB 设备。它会安装 APK、清空 `com.linnan.blindassist` 数据、冷启动 `.MainActivity`，处理 Android 兼容提示与 onboarding，并确认已进入相机页、检测已开启、UI 已给出稳定相机语义且两次 `BlindAssistPerf` 的 model-loaded 帧持续增长。随后在默认 90 秒内采样 `BlindAssistPerf`、`gfxinfo`、`meminfo`、UI XML 和截图；模型不可用、未进入相机页或性能帧停止增长都会失败。需要在同一台设备上运行 connected Compose 测试时，可追加 `-RunConnectedAndroidTest`。
+如果找不到 `adb`，把 SDK 的 `platform-tools` 目录加入当前终端的 `PATH`，或用其中 `adb.exe` 的完整路径。
+下面假设只连着一台目标手机，状态为 `device`。显示 `unauthorized` 时解锁并确认 USB 调试授权；
+多台设备在线时，把下面命令开头的 `adb` 换成 `adb -s <序列号>`。
 
-常用参数：
+先按[快速开始](QUICKSTART_ZH.md#在-windows-上生成调试包)找到这次生成的 APK。下面以普通克隆为例；
+如果仓库使用外置目录，改用 `artifacts.local/work/gradle-build/app/outputs/apk/debug/app-debug.apk`。
 
-- `-ApkPath`：要安装的 APK，默认是 `app\build\outputs\apk\debug\app-debug.apk`。
-- `-SampleSeconds`：采样秒数，默认是 `90`。
-- `-RunConnectedAndroidTest`：额外运行 connected Compose 测试。
-- `-AdbPath`：在仓库本地 Android SDK 不可用时指定某个 `adb.exe`。
+```powershell
+$apk = 'app/build/outputs/apk/debug/app-debug.apk'
+adb install -r $apk
+```
 
-输出会写入带时间戳的 `artifacts.local/evidence/device-regression/<timestamp>/` 目录。这些目录只作为本机后续回归对比证据：保留在工作电脑上，不提交到 Git。
+看到 `Success` 后再查手机上的版本，和[待测 APK 的版本](RELEASE_AND_VERIFICATION.md)对照。只查版本不能区分版本号相同的两次构建，记录时也要写下 APK 的 SHA-256。
+
+```powershell
+adb shell dumpsys package com.linnan.blindassist | Select-String -Pattern 'versionCode|versionName'
+Get-FileHash -Algorithm SHA256 -LiteralPath $apk
+```
+
+**如果看到 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`**，常见原因是同包名的旧应用签名不同。
+先查旧版本，优先换用相同签名的包或另一台测试机。卸载会丢失应用内数据，包括未导出的录制。
+只有确认数据已妥善保存、用户明确同意卸载后，才用 `adb uninstall com.linnan.blindassist`，再重新安装。
+
+## 从首页开始，再回到首页
+
+| 操作 | 应该看到什么 |
+| --- | --- |
+| 点桌面图标，首次打开时完成或跳过引导 | 进入首页，能找到“开始辅助”“融合演示”和“数据采集”；不会自动启动辅助 |
+| 点“开始辅助” | 进入“前视辅助”。没连硬件时应显示“暂时无法判断”和“等待设备连接”，不能把没有报警理解成前方畅通 |
+| 点“结束辅助” | 回到首页，不再停留在硬件辅助页 |
+
+没有眼镜也能检查这些页面。要确认测距、掉线提示、语音和震动是否有效，按[硬件演示指南](HARDWARE_OBSTACLE_DEMO.md)接设备实测。
+改了录制或导出，就按[手机采集说明](PHONE_DATA_CAPTURE.md)实际录一段、导出并检查文件。只打开页面不算测过这些功能。
+
+## 自动检查首页
+
+下面的 [Compose 测试](../app/src/androidTest/java/com/linnan/blindassist/ui/compose/BlindAssistComposeTest.kt)检查首页、启动辅助和返回首页。
+在测试机上运行，先导出需要保留的录制。Gradle 会安装调试包和测试包，测试会授予相机权限。这条命令不是普通覆盖安装。
+若有多台设备，给脚本加上 `-AndroidSerial <序列号>`，放在 Gradle 任务名前。
+
+```powershell
+pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:connectedDebugAndroidTest '-Pandroid.testInstrumentationRunnerArguments.class=com.linnan.blindassist.ui.compose.BlindAssistComposeTest#homeStaysIdleUntilStartAndEndsBackAtHome'
+```
+
+检查测试报告里这条用例确实执行并通过。它不检查传感器读数、报警时机、听感或 TalkBack 体验。若手头没有手机，写明 `NOT_TESTED`，不要拿编译成功代替。
 
 ## 无障碍回归矩阵
 
-自动化只能证明声明的语义和交互条件，不证明 TalkBack 用户能够安全、有效地完成任务。
-涉及 UI、反馈、导航或输入方式的改动，按变更风险选择下面最小覆盖；未执行的模式必须明确写成
-`NOT_TESTED`，不能被一次 connected test 隐含覆盖。
+改了界面、反馈、导航或输入方式，先跑相关自动化，再用 TalkBack 实际走一遍受影响的流程。
+焦点、布局或输入方式有变化时，再按下表补测。下表列的是检查方法，不是通过记录。
 
-| 模式 | 最小关键流程 | 通过条件 | 保留证据 | 结论上限 |
-|---|---|---|---|---|
-| Compose/connected 自动化 | 启动、onboarding、进入相机页、主要控件 | semantics、role/state、可点击性和焦点断言通过；适用时启用 Android accessibility checks | 测试任务、设备/API、结果与失败节点 | 只证明被断言的自动条件 |
-| TalkBack 手工 | 从冷启动到检测开关、状态理解、退出/恢复 | 读屏顺序可理解；动态状态能被感知；没有只能靠颜色或视觉位置理解的关键动作 | 设备、系统与 TalkBack 版本、步骤、结果、截图/录屏或文字记录 | 只覆盖所测语言、设备和流程 |
-| Switch Access / 键盘 / D-pad | 完成同一关键流程 | 所有动作可达；焦点可见且顺序稳定；无触摸专属阻塞 | 输入方式、焦点路径、阻塞点 | 不代表所有辅助开关配置 |
-| 字体与显示缩放 | 系统大字体及放大显示下重复关键页 | 文本不裁切；主要操作不重叠、不消失；滚动和状态仍可理解 | 缩放档位与页面截图 | 只证明所测窗口/设备组合 |
-| 触控与视觉可辨识性 | 检查关键操作和状态 | 触控目标通常至少 `48dp`；普通文本对比度至少 `4.5:1`、大文本至少 `3:1`；状态不只依赖颜色 | 测量或审计记录 | 设计/静态符合性，不是用户研究 |
+| 测什么 | 怎么判断 | 记录什么 |
+| --- | --- | --- |
+| Compose / connected 自动化 | 控件名称、角色、状态、点击或焦点断言通过；适用时启用 Android 无障碍检查 | 运行的用例、设备/API、结果与失败节点 |
+| TalkBack | 从冷启动到开始、理解连接状态、结束和再次进入。朗读顺序合理，能听懂状态变化，不必看颜色或猜按钮位置 | 系统和读屏版本、语言、实际听到的内容与步骤 |
+| Switch Access、键盘或方向键 | 不触摸屏幕也能完成同一流程，焦点可见、顺序稳定、能退出 | 每种输入方式、焦点路径和卡住的位置 |
+| 大字体和放大显示 | 关键文字不截断，按钮不重叠、不消失，滚动后仍能操作 | 窗口尺寸、缩放档位和截图 |
+| 触控与视觉辨识 | 触控目标通常至少 `48dp`；普通文字对比度至少 `4.5:1`，大字至少 `3:1`；颜色不是唯一状态提示 | 测量结果或审查记录 |
 
-建议的专项顺序是：先跑受影响的 Compose/connected 测试，再用 TalkBack 完成一条最关键流程；
-只有改动影响焦点、布局、导航或输入时，才追加 Switch Access、键盘/D-pad 与缩放矩阵。
-自动检查、人工可达性检查和目标用户可用性研究必须在报告中分开。
+记录 APK 或提交、设备和 Android 版本、所用辅助技术及版本、语言、窗口和缩放、操作步骤、结果和本地证据目录。
+逐项写 `PASS`、`FAIL` 或 `NOT_TESTED`，说明没验证什么。例如，普通触摸通过、TalkBack 失败，就分别记录。
+自动化、手工可达性和目标用户研究是三种不同的结果；都不能据此声称导航安全。
+[既有无障碍检查记录](accessibility/DEFAULT_FLOW_AUDIT.md)只覆盖当时列出的范围。
 
-报告至少包含：APK/commit、设备与 Android 版本、辅助技术版本、所测语言、窗口/缩放设置、
-实际步骤、PASS/FAIL/NOT_TESTED、原始证据目录，以及“未证明什么”。TalkBack 或其他辅助技术
-失败时，不得用普通触摸流程成功替代。
+## 旧版手机相机回归脚本
 
-如果 `adb install -r` 失败并出现 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，通常表示手机里已有同包名但不同 debug 签名的旧安装包。先用下面命令确认手机端版本：
+[脚本](../scripts/run_device_regression.ps1)仅适合仍有“使用手机摄像头”入口和 `BlindAssistPerf` 日志的旧版本。
+它先安装 APK，执行 `pm clear com.linnan.blindassist`、授予相机权限并清空 logcat，**之后**才查找旧入口。
+即使最后找不到按钮，数据也已经清了。只在明确获准清除数据和日志的专用测试机上使用。
 
-```powershell
-.\.android-sdk\platform-tools\adb.exe shell dumpsys package com.linnan.blindassist | Select-String -Pattern 'versionCode|versionName'
-```
+确认只连着一台在线设备，并把 `$apk` 设为对应旧版 APK 的实际路径后，命令是
+`pwsh -NoProfile -File scripts/run_device_regression.ps1 -ApkPath $apk`。
+`-AdbPath` 可指定 `adb.exe`；`-SampleSeconds` 默认 90 秒；`-RunConnectedAndroidTest` 会先运行 `:app:connectedDebugAndroidTest`。
 
-只有在用户确认后，才卸载旧包：
-
-```powershell
-.\.android-sdk\platform-tools\adb.exe uninstall com.linnan.blindassist
-```
-
-任何 APK 交付前，先归档生成的 APK：
-
-```powershell
-.\scripts\archive_apk.ps1
-```
-
-该脚本会把 debug APK 复制到 `E:\linnan\blind-assist-apk-archive\apks`，在本地归档清单中记录 SHA256，并可在用户批准后通过 `-Milestone` 同步一份 Git 里程碑 APK 到 `releases/apk`。
+脚本冷启动 `.MainActivity`、处理引导，检查相机页、检测状态、模型加载、性能日志是否增加、应用是否留在前台以及是否有崩溃或无响应记录。
+在 `artifacts.local/evidence/device-regression/<时间戳>/` 下先看 `summary.json` 的 `status` 和失败时的 `error`，
+再查 `BlindAssistPerf`、`gfxinfo`、`meminfo`、界面 XML 和截图。原始日志和截图留在本地，不提交 Git。
+需要交付时按 [APK 归档策略](APK_ARCHIVE.md)留存，日常调试不必归档。

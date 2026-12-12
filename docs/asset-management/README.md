@@ -1,34 +1,35 @@
-# BlindAssist 资产总账与生命周期
+# 怎么查已有的数据和模型？
 
-UE 场景、采集与实验数据按用途查找：[UE 数据复用入口](UE_REUSE.md)。
+先查本机清单，别急着再下载一份。清单记录文件在哪儿、哪些实验用过、还可以拿来做什么。**“文件还在”和“能拿来做一次全新的测试”是两个问题。**
 
-BlindAssist 的数据、模型、特征、证据和实验输出统一进入一个权威资产总账。
-目标不是把现有文件再复制一遍，而是让每项长期资产都具备稳定身份、明确用途、
-可追踪派生关系、证据权限和存储生命周期。
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 找以前下载过的数据 | 在仓库根目录运行 `python tools/data/asset_catalog.py list --root datasets --state present --limit 50`。这只列出已登记的前 50 项。 |
+| 找 UE 场景和采集数据 | [按任务选数据](UE_REUSE.md) |
+| 让新实验读取一份旧数据 | [按编号取路径并登记用途](#统一解析与自动消费记录) |
+| 判断两个文件是否相同 | [对比内容校验值](#内容校验与重复识别)，不能只比名称、大小和修改时间。 |
+| 查一份数据能否再用于确认结果 | [看以前怎么用过](#证据权限分类与旧总账迁移)，不根据存放目录猜。 |
+| 决定新文件放在哪儿 | [本地目录说明](../LOCAL_ARTIFACTS.md) |
 
 ## 系统边界
 
 ```text
 artifacts.local 下的稳定资产
-        ↓ 零拷贝发现
-master-assets.sqlite3 权威总账
+        ↓ 只登记位置，不复制原文件
+master-assets.sqlite3 文件总账
         ↓ resolve 时记录 consumer / purpose
-实验消费与派生事件
+记录实验读了什么、产生了什么
         ↓
-共享 resource/cache、难例库、薄实验结果
+共享文件和缓存、难例库、实验结果
         ↓
-保留 / 冷归档 / 可重建 / 精确清理决策
+判断哪些必须保留、哪些可归档或重建
 ```
 
-体系由两层组成：
+三个脚本各管一件事：
 
-- `tools/data/asset_catalog.py` 管理所有现存稳定资产，是发现、查询、解析、消费、
-  派生和生命周期的权威入口。
-- `tools/data/resource_fabric.py` 管理已经进入内容寻址仓的不可变资源、共享缓存、
-  难例和薄实验。它的资源、缓存和引用会自动同步进总账。
-- `tools/data/asset_runtime.py` 是事件驱动的运行协调器。官方 DTR/L10 运行会在执行前
-  解析并登记输入，在执行后自动登记结果、共享缓存、难例、输出资产和终态 journal，
-  再做增量同步与校验。
+- [asset_catalog.py](../../tools/data/asset_catalog.py) 负责查询和登记文件，记录谁用过原文件、又生成了哪些新文件。
+- [resource_fabric.py](../../tools/data/resource_fabric.py) 让多个实验按内容编号复用原文件、缓存和难例。实验目录只保留参数、结果和引用，引用会同步到总账。
+- [asset_runtime.py](../../tools/data/asset_runtime.py) 在标准 DTR/L10 命令运行前登记输入，结束后登记结果、缓存、难例和成败记录，再同步、核对变动过的条目。
 
 跟踪的分类策略位于 `data/asset-management-policy.json`；生成的数据库与报告位于：
 
@@ -39,11 +40,11 @@ artifacts.local/evidence/resource-fabric/reports/assets/current/
 
 ## 两级身份
 
-全量建账不能要求先复制或读取数百 GiB 的全部内容，因此身份分两级：
+给几百 GiB 的文件建立索引时，可以先记录基本信息，再按需读取内容：
 
 | 身份强度 | 含义 | 用途 |
 | --- | --- | --- |
-| `metadata` | 稳定 locator、文件清单、字节数、mtime 指纹 | 立即完成零拷贝接入、解析、消费和生命周期管理 |
+| `metadata` | 稳定 locator、文件清单、字节数、mtime 指纹 | 先定位文件并记录使用情况，不必复制文件 |
 | `content` | 每个文件 SHA-256 与目录树 SHA-256 | 不可变资产校验、跨路径去重和 sealed 引用 |
 
 `metadata` 不是内容相同的证明。重要资产通过 `hash` 增量升级到 `content`；已进入
@@ -53,8 +54,7 @@ resource fabric 的对象和缓存会直接以内容身份导入。
 
 默认全量登记稳定根的每个直接子项，包括 `datasets`、`models`、`evidence`、
 `downloads`、`knowledge`、`sources`、`external`、`synthetic`，以及其他历史根。
-策略未识别的稳定根不会被丢弃，而是进入 `legacy_unclassified`，等待补齐 owner、
-authority 和 rebuild 信息。
+暂时分不清用途的旧文件也保留，标为 `legacy_unclassified`，以后再补负责人、用途限制和重建方法。
 
 以下动态根只登记排除原因，不扫描为长期资产：
 
@@ -74,7 +74,7 @@ gradle-home/ tools/ vendor/ logs/ failed_runs/ crash-diagnosis/ transfer/
 ### CARLA 与 SEVN 的真实语义资产
 
 - `datasets/sevn` 是 `F:\ba-data\SEVN` 六个上游文件的同卷 NTFS hardlink 规范入口，
-  共 `29,684,140,135` 逻辑字节；旧 caller 继续可用，但没有复制第二份 payload。
+  共 `29,684,140,135` 逻辑字节；旧程序仍能使用原路径，不需要复制一份文件。
 - 这六个文件不是一个模糊“数据集”：`coord.hdf5` 是 4,988 帧本地 ORB-SLAM2 位姿，
   `graph.pkl` 是同一批 frame id 的 4,988 节点/6,366 边连通人行道图，
   `images.hdf5` 是 `4,988 x 84 x 224 x 3` 低分辨率全景，
@@ -103,18 +103,17 @@ gradle-home/ tools/ vendor/ logs/ failed_runs/ crash-diagnosis/ transfer/
 
 ## 建账和报告
 
-### 持续自运转入口
+### 哪些操作会自动记录
 
-日常实验不再要求操作者手动串联 `resolve / consume / cache-put /
-experiment-finalize / report`。`tools/ba.ps1 run` 已成为闭环入口：
+通过 `tools/ba.ps1 run` 执行下面的 DTR 和 L10 命令时，无需手动逐项登记。示例沿用旧目录，需换成实际路径和缓存编号；L10 已暂停，保留命令供复查：
 
 ```text
 声明输入资产/路径/缓存
-        -> 运行前解析身份并写 usage/cache-hit
-        -> 无 shell 执行原 evaluator
-        -> 运行后收取小结果、共享 cache 和 hard case
-        -> 增量刷新被触碰的资产单元并同步血缘
-        -> 更新报告、校验总账、写成功或失败终态 journal
+        -> 确认输入版本，记录读取和缓存命中情况
+        -> 直接运行原评测程序，不通过 shell
+        -> 收集结果、共享缓存和难例
+        -> 更新有变动的条目和文件来源关系
+        -> 更新报告、核对总账，记录成功或失败
 ```
 
 ```powershell
@@ -124,16 +123,14 @@ pwsh -NoProfile -File tools\ba.ps1 run research-dtr-r0 `
 
 pwsh -NoProfile -File tools\ba.ps1 run research-l10-r0 `
   -AssetInput sevn-graph=datasets/sevn#navigation-graph `
-  -CacheInput pano-features=<cache-key> -- --episodes 25
+  -CacheInput 'pano-features=<cache-key>' -- --episodes 25
 ```
 
-未指定 `-ResultOutput` 时，evaluator 直接写入对应薄实验目录的 `result.json`。
-可用 `-RunId` 固定运行身份；已有终态或 `in_doubt` journal 的 id 会拒绝自动重跑，
-避免一次失败被无声消费两次。若 evaluator 在结果中给出
-`asset_lifecycle.hard_cases`，协调器会把 selector 和资产/cache 引用自动加入难例库；
-原生命令失败也会生成 execution failure 难例，而不会猜测任务领域结论。
+不指定 `-ResultOutput` 时，评测程序把结果写到本次实验目录的 `result.json`。用 `-RunId` 指定运行编号。若该编号已有最终结果，或上一次运行状态不明（`in_doubt`），程序会拒绝自动重跑，以免重复记录。
 
-日常只同步 resource fabric 和报告，不遍历全部 payload：
+如果结果中有 `asset_lifecycle.hard_cases`，系统会把筛选条件和文件引用加入难例库。命令失败也会留下记录，但不会把执行错误算成模型判断错误。
+
+日常只更新共享文件索引和报告，不重扫所有文件：
 
 ```powershell
 pwsh -NoProfile -File tools\ba.ps1 assets base
@@ -178,11 +175,11 @@ E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py components `
 
 E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py resolve `
   datasets/sevn#high-resolution-panoramas `
-  --consumer <run-id> --purpose observation-input
+  --consumer '<run-id>' --purpose observation-input
 
 E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py resolve `
   runtime/carla-asset-library#dtr-carla-c4-multimap `
-  --consumer <run-id> --purpose multimap-scene-input
+  --consumer '<run-id>' --purpose multimap-scene-input
 ```
 
 `asset#component-key` 返回组件的真实文件/目录、组件内容或 metadata 身份、数据角色、
@@ -198,40 +195,29 @@ fixture、已迁移活动调用方与真正缺失依赖分别计数；历史记�
 
 ## 证据权限分类与旧总账迁移
 
-`evidence_status` 回答资产自身能否承载某种证据权限；`usage_events` 另行回答某次
-运行由谁、为何、以什么 effect 消费了它。两者不得合并：模型或外部依赖被使用过，
-不等于它们是 fresh/consumed cohort；原始数据是 source material，也不等于它已获
-fresh confirmation authority。
+`evidence_status` 说明这份数据还能用来证明什么。`usage_events` 记录谁在什么任务中用过它、是否看过答案。两者分开记：模型用过，不代表它是一批看过答案的样本；拿到原始录像，也不代表可以用它做正式测试。
 
-| 状态 | 语义 |
+| 状态 | 怎么理解 |
 | --- | --- |
-| `not_applicable` | 模型、代码型外部依赖等不承载 cohort/outcome 证据权限 |
-| `source_material` | 原始/观测来源；没有 fresh、confirmation 或 final 权限，待具体运行另行 admission/consume |
-| `reserved` | 经明确协议保留，尚未获 fresh 使用权限 |
-| `fresh` | 由明确协议和身份约束授予的未开封权限；不能由自动分类产生 |
-| `development_consumed` | outcome/truth 已用于 Development；不可恢复 fresh/reserved/sealed_final |
-| `sealed_final` | 明确 final 协议下的不可逆状态；不能由自动分类产生 |
-| `diagnostic` | 明确只允许诊断/机制用途，不具有 fresh confirmation 权限 |
-| `unknown` | 缺少足够可审计事实；保留并进入待裁决队列 |
+| `not_applicable` | 模型、代码等本来就不是测试样本，不适用这套划分。 |
+| `source_material` | 只是原始材料。是否能做独立评测，要按具体实验另行判断。 |
+| `reserved` | 方案已明确留用，但尚未允许作为全新样本打开。 |
+| `fresh` | 方案和样本身份都已确认，尚未查看结果。自动分类不能授予这一状态。 |
+| `development_consumed` | 开发时已经看过结果或答案，不能改回 `fresh`、`reserved` 或 `sealed_final`。 |
+| `sealed_final` | 按正式方案封存，不可逆，也不能由自动分类产生。 |
+| `diagnostic` | 只能查问题、验证机制，不作独立确认。 |
+| `unknown` | 依据不足，保留文件并列入待核对清单。 |
 
-`discover` 会保留已有 lifecycle，因此修改根策略不会静默覆盖旧 `unknown`。旧总账
-必须通过显式迁移：默认 dry-run 的 `classify-authority` 只给出 projected count；
-加 `--apply` 后，每项变化同时写入 lifecycle event 和
-`authority_classifications`，记录 `rule_id / source / reason / evidence / policy SHA-256`。
+重新扫描不会把旧清单中的 `unknown` 自动改掉。先运行 `classify-authority` 查看预计会改多少项。确实要更新时才加 `--apply`。每项改动同时写入状态变更记录和 `authority_classifications` 表，保留规则编号、来源、理由、依据和策略文件的 SHA-256。
 
-自动分类只接受以下高置信依据：
+自动分类只认以下依据：
 
-1. asset class 明确表明权限轴不适用 (`not_applicable`) 或仅是来源材料
-   (`source_material`)；
-2. 当前 `PROJECT_STATE / CURRENT_DECISION / DTR / L10` authority 文档直接引用
-   outcome-bearing locator；
-3. 小型 result/report/receipt 等实际文件内容明确声明 `consumed`、
-   `Development-only` 或 `diagnostic-only`，并记录该断言文件的 SHA-256；
-4. policy 中 exact locator 规则同时通过 authority 文档的多个文本 anchor。
+1. 文件类型能明确判断它是代码、模型等（`not_applicable`），或只是原始材料（`source_material`）。
+2. 项目状态、研究决定、DTR 或 L10 的指定文档直接引用了这份结果的存放路径。
+3. 结果文件、报告或运行记录中明确写了已使用、仅限开发或仅限诊断，并记录了该文件的 SHA-256。
+4. 路径与规则逐字匹配，同时在指定文档里找到了规则要求的全部文字。
 
-自动规则被禁止产生 `reserved`、`fresh` 或 `sealed_final`，也不会仅凭目录名中出现
-`fresh`、`sealed`、`final` 等字样升级权限。已有 `development_consumed` 和
-`sealed_final` 仍由 lifecycle invariant 保护，不会被迁移改写。
+目录名带 `fresh`、`sealed` 或 `final` 不能改变用途。自动分类不授予 `reserved`、`fresh` 或 `sealed_final`，迁移也不会改写原有的 `development_consumed` 或 `sealed_final`。
 
 `report` 额外生成：
 
@@ -265,7 +251,7 @@ E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py resolve `
 
 ```powershell
 E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py resolve `
-  asset:<id> `
+  'asset:<id>' `
   --consumer dtr-example-v1 `
   --purpose development-truth `
   --evidence-effect development_consumed
@@ -316,7 +302,7 @@ E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py hash `
 
 ## 单项零拷贝登记
 
-新资产不必等待下一次全盘扫描：
+新文件不必等到下次扫描再登记。以下是旧版 L10 示例，`reserved` 仅用于实验方案明确保留的数据，不能照抄到任意新数据上：
 
 ```powershell
 E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py register `
@@ -328,27 +314,26 @@ E:\codex-tools\bin\python.cmd tools\data\asset_catalog.py register `
   --claim-ceiling "Development admission pending"
 ```
 
-登记只读取元数据并写总账，不复制 payload。
+登记只读取文件信息并更新总账，不复制文件。
 
 ## 每项资产必须最终回答的问题
 
-- `asset_id`、locator、content id 和身份强度是什么？
-- owner、来源 URL、license、schema/version 和 retention reason 是什么？
-- 哪些 consumer 在什么目的下访问过？是否打开了 outcome/truth？
-- 由哪些输入、模型、代码、配置和参数派生？
-- 当前 evidence status、claim ceiling 和 storage status 是什么？
-- 能否重建、重建命令和成本是什么？
-- 是否仍有活跃 consumer，是否存在相同 content id 的其他 locator？
+- 文件在哪儿？怎么确认是同一份内容？看 `asset_id`、路径、内容编号和校验方式。
+- 谁负责，来自哪里，采用哪个版本和许可？为什么保留？
+- 谁用过它，做了什么，有没有看过答案或结果？
+- 生成它时用了哪些输入、模型、代码、配置和参数？
+- 现在能用于哪些实验，结论能说到哪一步，文件怎样保存？
+- 能重建吗？用什么命令，要花多少时间和算力？
+- 还有程序在用吗？别处是否有内容相同的文件？
 
-报告会持续暴露 `legacy_unclassified`、unknown evidence/storage、未消费资产、缺失
-资产和内容重复组。这些是治理待办，不是自动删除清单。
+报告会列出尚未分类、用途或保存状态不明、没有使用记录、找不到文件以及内容重复的条目。**这些都是待核对项，不是删除清单。**
 
 ## 新实验的最低接入规则
 
-1. 稳定输入先进入总账；不可变关键输入升级到 content identity。
-2. 代码通过 `resolve --consumer --purpose` 获取路径并自动记账。
-3. 重复规范化或特征进入 resource fabric cache，不放进实验目录。
-4. 失败、难例和证据缺口保存 selector 与引用，不复制媒体。
-5. 派生输出记录 inputs、transform、代码/配置/模型身份。
-6. 实验目录只保存 manifest、参数、小结果和 evidence boundary。
-7. 删除、移动和去重是单独的精确授权操作；总账报告本身不执行清理。
+1. 先登记需要长期保存的输入。对不应再改动的关键文件计算内容校验值。
+2. 代码通过 `resolve` 指定 `--consumer` 和 `--purpose`，取路径并登记用途。
+3. 会重复用到的预处理结果和特征放进共享缓存，不混在单次实验目录里。
+4. 记录失败、难例和缺失的证据时，保留选样条件和原文件引用，不复制媒体。
+5. 记录每份输出用了哪些输入、处理方法、代码、配置和模型版本。
+6. 实验目录只保存清单、参数、小型结果以及结果的适用范围。
+7. 删除、移动和去重都要另行明确授权，且要说清具体对象。总账报告本身不会清理文件。

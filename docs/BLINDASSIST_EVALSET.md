@@ -1,6 +1,6 @@
 # BlindAssist 专用真实助行评测集
 
-本文档记录 BlindAssist 下一轮算法优化使用的小型真实图片评测集流程。该评测集用于离线对比检测器、风险方向、相对距离层级和提醒决策，不是训练集，也不能作为助盲安全效果的完整证明。
+这份历史说明记录了第一版图片评测集的选样和标注方法。它用来比较检测框、方向、距离分档和提醒判断，不用于训练。静态图里的距离档是估计值，不能用来判断行走时能否及时提醒。[当前避障实验](CURRENT_DECISION.md)
 
 ## 目标
 
@@ -21,13 +21,9 @@
 
 ## 生成方式
 
-默认使用 COCO 2017 validation 图片和实例标注作为第一版公开真实数据源：
+当时用 COCO 2017 验证集的图片和实例标注生成评测集。`scripts/build_blindassist_evalset.py` 已移出当前分支，按[历史索引](history-index.md#sanpo)查看脚本。下面的路径是当时的目录，不是新任务的下载位置。
 
-```powershell
-& E:\codex-tools\bin\blindassist-python.cmd scripts\build_blindassist_evalset.py
-```
-
-脚本会优先复用本机已有缓存：
+脚本先找本机缓存：
 
 ```text
 .downloads/detector-lab/datasets/coco100/
@@ -61,7 +57,7 @@ artifacts.local/evidence/datasets/blindassist-evalset-*/
     *_boxed.png
 ```
 
-`manifest.jsonl` 是唯一真源。YOLO 和 COCO 文件只作为工具兼容导出；COCO 导出保持标准 `images/categories/annotations` 结构，不写入 BlindAssist 专用风险字段。
+以 `manifest.jsonl` 为准。YOLO 和 COCO 文件只作为工具兼容导出；COCO 导出保持标准 `images/categories/annotations` 结构，不写入 BlindAssist 专用风险字段。
 
 ## 标注口径
 
@@ -73,15 +69,15 @@ artifacts.local/evidence/datasets/blindassist-evalset-*/
 
 ## 质量检查
 
-生成后运行：
+当时用了下列三个外部工具。它们不随仓库提供；参数中的 `<dataset_dir>` 指已生成的评测集目录。
 
 ```powershell
-& E:\codex-tools\bin\blindassist-python.cmd C:\Users\26442\.codex\skills\synthetic-vision-dataset\scripts\validate_yolo.py --dataset <dataset_dir>
-& E:\codex-tools\bin\blindassist-python.cmd C:\Users\26442\.codex\skills\synthetic-vision-dataset\scripts\coco_from_manifest.py --dataset <dataset_dir> --splits test
-& E:\codex-tools\bin\blindassist-python.cmd C:\Users\26442\.codex\skills\synthetic-vision-dataset\scripts\make_preview.py --dataset <dataset_dir> --limit 150
+python validate_yolo.py --dataset '<dataset_dir>'
+python coco_from_manifest.py --dataset '<dataset_dir>' --splits test
+python make_preview.py --dataset '<dataset_dir>' --limit 150
 ```
 
-当前 Codex/GPT 会话自动读取：
+复核时对照预览和检查表：
 
 ```text
 <dataset_dir>/qa/preview.html
@@ -97,13 +93,13 @@ artifacts.local/evidence/datasets/blindassist-evalset-*/
 
 ## 来源与限制
 
-第一版生成脚本使用 COCO 2017 validation 图片和实例标注。当前首版本地目录为：
+第一版生成脚本使用 COCO 2017 validation 图片和实例标注。首版记录的本地目录为：
 
 ```text
 artifacts.local/evidence/datasets/blindassist-evalset-20260527-impl/
 ```
 
-连续场景扩展已于 2026-07-11 启动，首批使用官方 SANPO-Real CC BY 4.0 数据，流程见 [SANPO 连续场景试验集](SANPO_SEQUENCE_EVALSET.md)。该工作流将 15 FPS 原始序列重采样到现有 benchmark 对齐的 10 FPS，保留全部 SANPO 分割区域，但 GPT/Codex 共识复核前不生成 canonical `manifest.jsonl`。
+连续场景扩展已于 2026-07-11 启动，首批使用官方 SANPO-Real CC BY 4.0 数据，流程见 [归档的 SANPO 连续场景说明](history-index.md#sanpo)。该工作流将 15 FPS 原始序列重采样到现有 benchmark 对齐的 10 FPS，保留全部 SANPO 分割区域，但 GPT/Codex 共识复核前不生成正式的 `manifest.jsonl`。
 
 Open Images、VIP-Mobility360、GND 和 LAVN 仍适合作为后续扩展来源，但需要独立确认下载体积、相机视角、许可证和标注格式后再合入。PEDESTRIAN 论文给出的 Zenodo DOI 与 GitHub 仓库在 2026-07-11 均不存在，暂不接入，也不把论文开放状态推断成数据集许可证。
 

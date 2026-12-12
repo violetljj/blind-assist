@@ -17,13 +17,23 @@ E:\linnan\blind-assist-apk-archive\APK_ARCHIVE_MANIFEST.csv
 Get-FileHash -Algorithm SHA256 -LiteralPath "E:\linnan\blind-assist-apk-archive\apks\<apk-name>"
 ```
 
-发布交付、老师查看、演示、里程碑或用户明确要求时，先把新 APK 归档到本地：
+## 留存一次交付
+
+先按[交付检查](RELEASE_AND_VERIFICATION.md)确定实际交给对方的文件。下面以使用外置构建目录时的调试包为例。普通克隆把第一行改为 `$apk = 'app/build/outputs/apk/debug/app-debug.apk'`，演示包则选 `demo/app-demo.apk`。
 
 ```powershell
-.\scripts\archive_apk.ps1
+$apk = 'artifacts.local/work/gradle-build/app/outputs/apk/debug/app-debug.apk'
+$original = Get-FileHash -LiteralPath $apk -Algorithm SHA256
+$record = pwsh -NoProfile -File scripts/archive_apk.ps1 -ApkPath $apk | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or !$record.archivePath) { throw '归档失败，请查看脚本输出' }
+$copy = Get-FileHash -LiteralPath $record.archivePath -Algorithm SHA256
+if ($copy.Hash -ne $original.Hash) { throw '副本与原 APK 不一致' }
+$record
 ```
 
-只有当该 APK 符合下方里程碑规则，或用户明确批准记录 Git 里程碑时，才使用 `-Milestone`。该开关只在 `releases/apk/` 写入 JSON 收据，不复制 APK。普通 debug 构建不需要归档；只有证据确实有价值时，才同步写入 `README.md`、`CHANGELOG.md` 或 `DEVELOPMENT_LOG.md`。
+[脚本](../scripts/archive_apk.ps1)会复制一份 APK 到外部目录，更新 CSV。它用源码里的版本号和固定的 `debug` 字样命名，不能靠文件名辨认实际包型。归档演示包时在交付记录中写明文件来源、包型和 SHA-256。
+
+只有符合下方里程碑规则或用户明确要求时，才在上面归档命令后加 `-Milestone`（放在管道符前）。它另外往 `releases/apk/` 写一份 JSON，**不把 APK 放进 Git**。提交前对照 `(Get-Item -LiteralPath $apk).Length` 核对并补齐可能为空的 `size_bytes`。
 
 ## 历史 Git 里程碑 APK 迁移清单
 

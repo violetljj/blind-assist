@@ -1,4 +1,6 @@
-# 实时检测器横向评测说明
+# 同一台手机上，怎样比较两个检测器？
+
+**这是一份历史实验说明。** 当前仓库保留了 [Android 测试模块](../apps/benchmarks/device-benchmark/)和[模型检查脚本](../scripts/inspect_tflite.py)。下文的 `run_detector_ab_device_benchmark.ps1`、`run_depth_fusion_benchmark.ps1`、`detector_lab.py` 等旧工具已[归档](history-index.md#sanpo)，示例需结合当时的代码和本地数据阅读。不要直接拿旧相机回归脚本检查新版首页，它会清空应用数据和日志。验收当前版本请看[真机检查](DEVICE_REGRESSION.md)。
 
 ## v9.4.0 测试模块入口
 
@@ -10,7 +12,7 @@ pwsh -NoProfile -File scripts/run_android_gradle.ps1 :device-benchmark:assembleD
 pwsh -NoProfile -File scripts/run_android_gradle.ps1 :device-benchmark:connectedDebugAndroidTest
 ```
 
-`DetectorAbDeviceBenchmarkTest` 的 FQCN、instrumentation runner 参数、正式 App APK 路径和设备端 `/sdcard/Android/data/com.linnan.blindassist/files/...` 结果路径保持兼容。旧 `run_yolo26n_device_benchmark.ps1` 继续转发到 Detector A/B 流程。构建 benchmark APK 只证明测试代码和现有资产可以打包，不代表真机 benchmark 已通过。
+`DetectorAbDeviceBenchmarkTest` 的 FQCN、instrumentation runner 参数、正式 App APK 路径和设备端 `/sdcard/Android/data/com.linnan.blindassist/files/...` 结果路径保持兼容。当时的 `run_yolo26n_device_benchmark.ps1` 把参数转交给 Detector A/B 流程。构建 benchmark APK 只证明测试代码和现有资产可以打包，不代表真机 benchmark 已通过。
 
 ## 四类分割候选（benchmark-only）
 

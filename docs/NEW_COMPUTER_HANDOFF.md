@@ -1,78 +1,65 @@
-# 新电脑交接说明
+# 换一台 Windows 电脑，怎么接着做
 
-新电脑从[快速开始](QUICKSTART_ZH.md)恢复源码与 Android 开发环境；研究工具、数据和
-设备只在对应任务需要时恢复。先阅读 [AGENTS.md](../AGENTS.md)，当前工作入口见
-[项目状态](PROJECT_STATE.md)与[文档索引](README.md)。
+只改文档，按[快速开始](QUICKSTART_ZH.md)取源码就够了。做 Android 开发，先让这台电脑能打出调试包。
+要接着做实验，再恢复对应的数据和工具，不必把整台旧电脑搬过来。
 
 ## 源码与 Android 环境
 
-准备 Git、PowerShell 7、JDK 17、Android SDK Platform 37 与 Platform Tools。工具版本以
-快速开始和 Gradle 配置为准，不复制旧电脑的 SDK、虚拟环境或机器绑定缓存。
+安装 Git、PowerShell 7、JDK 17 和 Android SDK Platform 37。接手机需要 SDK Platform-Tools；
+校验 APK 还要装 SDK Build-Tools。先看看[仓库约定](../AGENTS.md)和[项目进展](PROJECT_STATE.md)。
 
 ```powershell
 git clone https://github.com/violetljj/blind-assist.git
-cd blind-assist
+Set-Location blind-assist
 git status --short --branch
 ```
 
-按新电脑的实际 SDK 位置创建未跟踪的 `local.properties`，例如：
+新克隆应在 `master`，没有本地改动。若用的是已有工作区，直接进仓库看 `git status --short`，别覆盖现有配置。
+
+1. **确认文件存到哪里。** 普通克隆用默认目录即可。若要沿用外置数据盘，先按[本地产物说明](LOCAL_ARTIFACTS.md)确认 `artifacts.local/` 指向正确目录，再启动构建或下载。不同电脑不一定使用相同盘符。
+2. **让脚本找到 JDK。** 把 `JAVA_HOME` 指向 JDK 17 根目录，不是 `bin`。有多个版本时可以用 `BLINDASSIST_JAVA_HOME` 指定项目要用的那个。
+3. **告诉 Gradle SDK 在哪。** 在仓库根目录的 `local.properties` 中填写 `sdk.dir`，替换示例中的用户名和路径。若已设置 `BLINDASSIST_ANDROID_SDK_ROOT`，两处要指向同一目录。
 
 ```properties
 sdk.dir=C\:\\Users\\<your-user>\\AppData\\Local\\Android\\Sdk
 ```
 
-将 `JAVA_HOME` 指向实际 JDK 17 目录，再运行统一入口定位环境缺项：
-
 ```powershell
 pwsh -NoProfile -File scripts/run_android_gradle.ps1 -PreflightOnly
 ```
 
-需要验证 APK 装配时运行：
+输出 `ENVIRONMENT_READY` 后，核对 `java_home`、`android_sdk_root` 和 `compile_sdk`。
+如果报 `ENV_BLOCKED`，先修复点名的路径、平台组件或 Gradle 下载问题。预检本身不生成 APK。
 
 ```powershell
 pwsh -NoProfile -File scripts/run_android_gradle.ps1 :app:assembleDebug
 ```
 
-普通 clone 输出位于 `app/build/outputs/apk/debug/app-debug.apk`。已配置外置 artifact
-junction 时，Gradle 输出改为
-`artifacts.local/work/gradle-build/app/outputs/apk/debug/app-debug.apk`；映射规则见
-[本地产物目录说明](LOCAL_ARTIFACTS.md)。Android 构建不需要先恢复研究数据或 Python 导出环境。
-
-## 本地工具与研究资料
-
-仓库不包含可直接恢复的 Codex skills 压缩包或恢复脚本；使用当前电脑已配置的工具即可。
-项目规则与操作入口保存在仓库中，Android 构建不依赖个人 skills 快照。
-
-需要研究 Python 或其他本地工具时，按示例创建本机配置：
-
-```powershell
-Copy-Item config/local.example.toml config/local.toml
-```
-
-编辑 `config/local.toml` 中实际需要的工具路径，再按对应 profile 使用 `tools/ba.ps1`。
-例如继续 DTR 研究时：
-
-```powershell
-pwsh -NoProfile -File tools/ba.ps1 setup research-dtr-r0
-pwsh -NoProfile -File tools/ba.ps1 doctor research-dtr-r0
-```
-
-`config/local.toml` 与 `local.properties` 都只保存本机配置，不提交 Git。远程研究环境见
-[主机与研究计算](HOST_RESEARCH_COMPUTE.md)，恢复既有证据见
-[关键证据备份与恢复](operations/CRITICAL_EVIDENCE_BACKUP.md)。
-
-数据、模型、下载、证据和临时工作统一经 `artifacts.local/` 分类保存，遵循
-[本地产物目录说明](LOCAL_ARTIFACTS.md)。现有主力机的盘符与 junction 是该机器的配置，
-新电脑应按自己的存储布局设置；不要把旧机器路径当成已恢复的数据。历史结果的
-manifest、hash 和来源记录用于确认身份，不因复制目录而获得新的评价资格。
+看到 `GRADLE_COMMAND_COMPLETE: exit_code=0` 后，按[快速开始的路径表](QUICKSTART_ZH.md#在-windows-上生成调试包)找包。做到这里就可以开发主应用了，不需要 Python、数据集或个人 Codex 配置。
 
 ## 手机与交付
 
-使用新电脑 SDK 的 `platform-tools/adb` 检查设备，将构建输出的实际 APK 路径交给
-`adb install -r`。普通 debug 安装与检查见[设备回归](DEVICE_REGRESSION.md)；实时融合
-演示另按[硬件指南](HARDWARE_OBSTACLE_DEMO.md)准备 demo 包、实验资产与匹配硬件。
+换电脑后，即使源码完全一样，新生成的调试签名也可能不同。按[真机检查](DEVICE_REGRESSION.md)确认目标手机、安装包和版本。签名冲突时不要直接卸载，手机里可能有尚未导出的录制。
 
-演示、交付候选和里程碑按[发布与验证](RELEASE_AND_VERIFICATION.md)、
-[APK 归档策略](APK_ARCHIVE.md)留存。`releases/apk/` 保存小型收据，原始 APK 放外部归档。
-后续修改前检查 `git status --short`，按实际变更运行相关验证并记录结果；无需为环境交接
-重新运行历史研究实验。
+现场演示看[硬件演示指南](HARDWARE_OBSTACLE_DEMO.md)。要交付或保留里程碑，看[发布与验证](RELEASE_AND_VERIFICATION.md)和 [APK 归档策略](APK_ARCHIVE.md)。原始 APK 留在外部归档，`releases/apk/` 只收小型记录。
+
+## 本地工具与研究资料
+
+**只有要复现实验时才需要这一节。** 不要照搬旧电脑的 SDK、虚拟环境或缓存。已有 `config/local.toml` 就直接编辑；没有再复制[配置模板](../config/local.example.toml)：
+
+```powershell
+if (-not (Test-Path -LiteralPath 'config/local.toml')) {
+    Copy-Item -LiteralPath 'config/local.example.toml' -Destination 'config/local.toml'
+}
+```
+
+例如要复查 DTR 结果，把 `research_python` 填成能运行该实验的 Python 路径，再检查：
+
+```powershell
+pwsh -NoProfile -File tools/ba.ps1 doctor research-dtr-r0
+```
+
+看到 `PASS research-dtr-r0` 表示脚本找到了所需的 DTR 源文件、Python 3.11+ 和可用的 CUDA 环境。核对输出的 `python:` 和 `output:`，确认用的是预期的解释器和结果目录。
+这个配置下 `pwsh -NoProfile -File tools/ba.ps1 setup research-dtr-r0` 运行同一项检查，不会替你安装依赖，也不必两条都跑。缺工具时看[研究计算环境](HOST_RESEARCH_COMPUTE.md)。
+
+`local.properties` 和 `config/local.toml` 不提交。数据、模型、下载、实验结果和临时文件都放在 `artifacts.local/` 下。按[备份与恢复说明](operations/CRITICAL_EVIDENCE_BACKUP.md)核对清单、哈希和来源。复制一份用过的数据不会让它重新变成未见测试集。其他任务见[文档导航](README.md)。

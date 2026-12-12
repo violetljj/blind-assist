@@ -1,20 +1,23 @@
-# 尚未决定的问题
+# 还有哪些问题值得想？
 
-更新：2026-09-24。当前唯一推进的研究主线是避障；本页不自动授权实验。
+## 提醒少一点，会不会错过重要的一次？
 
-## 提醒策略怎样减少重复，同时保住关键提醒
+同一面墙一直在前面，手机没必要反复念。但如果人正在靠近，或者旁边又出现一根横杆，继续保持安静可能就不对了。
 
-固定检测输出，对比首次提醒延迟、重复次数与被抑制的关键事件；之后才验证实际听感和 TalkBack。左右/高低提示需要可靠位置归属，不能凭界面虚构。是否进入实验及预算由用户决定。[当前范围](docs/CURRENT_DECISION.md)
+[上一轮实验](research/active/walk-alert-r0/CURRENT.md)试过减少重复提醒。在 373 个模拟可避事件中，新策略少打扰了人，却多了 33 次迟报。这轮研究已于 2026-11-17 结束。
 
-## 暂停与历史
+如果以后有了不同的做法，可以先固定相同的检测结果，比较首次提醒时间、重复次数和被压掉的关键事件。之后再听实际播报、试 TalkBack。要说“左边”或“头顶”，先得有可靠的位置判断。
 
-L10 已暂停，TARO、SANPO、PanoLab、语义锚点保留既有成果，不再作为独立推进线。TwinScene、AC4D、双教师、慢快感知等旧想法均不自动转为当前任务。
+这页只记想法，不启动实验。是否继续和投入多少由用户决定。正在做的工作见[研究决定](docs/CURRENT_DECISION.md)。
 
-旧想法全文保留在 Git 修订 `2893137734524a0035839c844b1d6cb00bc25187:idea.md`。
-历史入口见[历史索引](docs/history-index.md)；以下旧文件已验证存在于归档 tag，按需用 `git show` 读取，不再链接不存在的工作区路径：
+## 查旧想法
 
-- SANPO：`archive/pre-agent-surface-2026-08-26:docs/SANPO_CURRENT_STATUS.md`
-- TARO：`archive/pre-agent-surface-2026-08-26:docs/research/taro/README.md`
-- 想法池：`archive/pre-agent-surface-2026-08-26:docs/history/idea/IDEA_ARCHIVE_THROUGH_2026-07-28.md`
+L10 已暂停。TARO、SANPO、PanoLab、语义锚点留下了实验记录，不再单独推进。TwinScene、AC4D、双教师、慢快感知也不在当前任务里。
 
-新想法先讨论机制、收益、最弱假设和最小判别；采用或拒绝后更新拥有它的当前页，不在本页追加实验流水。
+旧版想法见 `git show 2893137734524a0035839c844b1d6cb00bc25187:idea.md`。按[历史索引](docs/history-index.md)查归档标签中的以下路径：
+
+- SANPO：`docs/SANPO_CURRENT_STATUS.md`
+- TARO：`docs/research/taro/README.md`
+- 想法池：`docs/history/idea/IDEA_ARCHIVE_THROUGH_2026-07-28.md`
+
+新想法写清为什么可能有用、最容易错在哪里、怎样用一次小对照看出差别。决定采用或放弃后，结论写回对应的研究页。

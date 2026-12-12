@@ -1,10 +1,8 @@
 # UE 数据复用入口
 
-打开本地 [可搜索分类目录](../../artifacts.local/evidence/ue-reuse/current/index.html)。
-另有 [CSV](../../artifacts.local/evidence/ue-reuse/current/inventory.csv) 和
-[完整 JSON](../../artifacts.local/evidence/ue-reuse/current/inventory.json)。
-原文件保持原位，索引通过现有 `asset_catalog` 登记稳定 locator、元数据身份和文件清单。
-这是一份用途导航，不是新的实验结论或数据权限总账；证据状态沿用总账，缺少依据保留 unknown。
+在本机打开 `artifacts.local/evidence/ue-reuse/current/index.html` 搜索场景。同目录有 `inventory.csv` 和完整的 `inventory.json`。这三个文件由本机生成，不随 Git 下载；缺少时看[如何刷新](#刷新与程序复用)。
+
+索引只记录文件位置和基本信息，不移动原文件。它能告诉你哪里有数据，不能决定这批数据能否用于新评测。实际用途以[资产记录](README.md)为准，没有依据的仍标 `unknown`。
 
 ## 实验入口已经接入
 
