@@ -73,6 +73,11 @@ Current logs: [forward perception](active/dtr-r0/RUNS.md) and
 when resumed. Link payloads or a necessary detailed report from the row; ordinary
 attempts need no separate result document. Record a not-run metric as `NOT_RUN`.
 
+At closeout, keep the inputs, per-sample results, failures, reference models and
+reproduction details. Apply the [storage policy](../docs/LOCAL_ARTIFACTS.md#怎么瘦身)
+to staging copies and rebuildable intermediates after their last consumer.
+Use the existing run record; never evict a source needed by an earlier recovery recipe.
+
 For synthetic-source defects, repair and regenerate/replay the same Development
 scenes/seeds, preserve old outputs, and append the repair result to the route log.
 No forced fresh cohort or one-shot run; without an evaluable algorithm run, a source

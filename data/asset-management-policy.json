@@ -595,7 +595,7 @@
     "tools": "Tool installation or tool cache, not a research asset",
     "transfer": "In-flight transfer staging",
     "vendor": "Vendored runtime dependency",
-    "work": "Rebuildable active work and build output",
+    "work": "Mixed runs: includes unique inputs, evidence and models alongside caches. Excluded from bulk registration, not disposable.",
     "worktrees": "Concurrent source checkouts and their mutable outputs"
   },
   "top_level_file_exclude_globs": [
