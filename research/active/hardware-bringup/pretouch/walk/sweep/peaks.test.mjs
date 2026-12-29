@@ -23,6 +23,12 @@ test('secondary may be nearer, farther or solo, preserving intensity/depth corre
   assert.deepEqual(both.points,[near.points[1],far.points[2],near.points[3],
     near.points[0],far.points[1],near.points[2]]);
   assert.ok(Object.isFrozen(both.views[0].secondary));
+  f.secondary[1]=160;
+  const strict=frames('both60');
+  assert.deepEqual(strict.views[0].secondary.slice(0,4),[0,0,116,0]);
+  assert.deepEqual(strict.views[0].secondarySignal.slice(0,4),[0,0,9,0]);
+  assert.deepEqual(frames('near60').views[0].depth.slice(0,4),[0,117,116,90]);
+  f.secondary[1]=181;
   const depth=replay(scene,r,'fixed:both').ticks.find(t=>t.f).f;
   assert.deepEqual(depth.points,both.points);
   assert.equal(depth.views[0].secondarySignal,undefined);

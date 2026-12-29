@@ -1,5 +1,7 @@
 // A coarse search, open development only. The physical fit and tuning
 // geometries are disjoint. Older occupancy examples are never the exam.
+import {panel,attitudes,limited} from './choices.mjs';
+
 function parameters(prefix){
   const config={};
   for(const guard of ['locked','core','aux'])for(const horizon of [.98,1.15,1.32])
@@ -9,6 +11,12 @@ function parameters(prefix){
 }
 const baselines=['p1','vote','lanes','none','all','one'];
 export function recipe(name,stage){
+  if(['exam','stress','twins'].includes(stage)){
+    if(name==='contest')return panel('standard',true);
+    if(name==='wear')return panel(attitudes);
+    if(name==='echoes')return panel('returns');
+    if(name==='limited')return panel(limited);
+  }
   if(name==='screen'&&['lab','legacy'].includes(stage)){
     return {view:'standard',base:baselines,branches:[
       {name:'depth',config:parameters('d')},{name:'quality',config:parameters('q')}

@@ -49,7 +49,7 @@ export function compare(item,mode,ctx,trace=null){
   const base=methods();
   const run={};
   for(const name of ctx.base){
-    if(!base[name]||name==='vote'&&mode.endsWith(':both'))throw Error('Bad method '+name);
+    if(!base[name]||name==='vote'&&mode.includes(':both'))throw Error('Bad method '+name);
     run[name]=base[name];
   }
   for(const {model,config,group} of ctx.branches){
@@ -70,6 +70,8 @@ export function operatingModes(unit,view){
   if(view==='standard')return [operating(unit.kind)];
   if(view==='echo')return ['',':near',':far',':both'].map(s=>operating(unit.kind)+s);
   if(view==='body')return ['','/noLean','/rigid','/straight'].map(s=>operating(unit.kind)+s);
+  if(view==='returns')return ['',':near',':far',':both',':near60',':both60']
+    .map(s=>operating(unit.kind)+s);
   throw Error('Unknown view '+view);
 }
 
