@@ -3,13 +3,15 @@ import {join} from 'node:path';
 import {execute,open,hash,json,worker,read} from '../sweep/pool.mjs';
 import {course} from '../sweep/stream.mjs';
 import {expected} from '../sweep/choices.mjs';
-import {playback,assess,trim} from './judge.mjs';
+import {playback,assess,trim,protect} from './judge.mjs';
 import {gait} from './gait.mjs';
 import {neckTrace} from './neck.mjs';
 import {marker,replayMarkers} from './marker.mjs';
 import {images} from './marker-camera.mjs';
 import {stripe,variants} from './stripe.mjs';
+import {uncertain} from './status.mjs';
 import {validate} from './shoot.mjs';
+import {folded,replayFold} from './fold.mjs';
 const EPS=1e-8;
 export function loadModel(where){
   const db=json(join(where,'models/db.json'));
@@ -71,6 +73,24 @@ export function protocol(tag,opt){
         tag==='combine'&&channel==='sweep'?'join':null});
     }
     set.push({key:'slow',channel:'sweep',delay:83,methods:['D']});
+  }else if(tag==='rescue'||tag==='bundle'||tag==='delay'){
+    if(opt.weak!=='tile')throw Error('No compact sample');
+    main.methods=['D'];
+    main.channels=tag==='rescue'?['near','window','local','sweep','steady','singleFrame','faint']:
+      ['near','steady','faint'];
+    if(tag==='rescue')for(const channel of ['steady','singleFrame','faint'])
+      set.push({key:channel,channel,methods:['D','ratio']});
+    if(tag==='bundle')main.offsets='join';
+    if(tag==='delay')main.delay=83;
+  }else if(tag==='status'){
+    if(!opt.weak)throw Error('Missing provisional distances');
+    main.methods=['D'];
+    main.channels=['provisional','paired','witness','either'];
+    for(const channel of main.channels)set.push({key:channel,channel,methods:['D']});
+  }else if(tag==='fold'||tag==='twin'){
+    if(validate(opt).mount!=='chest')throw Error('Expected chest rig');
+    main.methods=['D'];
+    set.push({key:'mask',channel:'mask',methods:['D'],offsets:tag});
   }else if(tag==='heads'||tag==='join'){
     if(opt.mount==='forehead'||opt.mount==='rigid')throw Error('Expected chest position');
     main.offsets=tag;
@@ -82,15 +102,30 @@ export function one(entry,idx,ctx,trace=null){
   const scene=entry.scenes[idx],record=entry.records[idx],u=entry.unit;
   const {opt,model,design}=ctx;
   const row={...trim(entry),positive:scene.positive,hit:null,stop:0,views:{}};
-  if(design.some(r=>variants.includes(r.channel))){
+  if(design.some(r=>r.channels?.includes('provisional'))){
+    const read=uncertain(validate(opt));
+    for(const {raw} of record.frames){
+      const {t,depth,weak:{low:candidates}}=raw;
+      raw.focus={provisional:candidates,...read({t,depth,candidates})};
+    }
+  }else if(design.some(r=>r.channels||variants.includes(r.channel))){
     const update=stripe(validate(opt));
     for(const {raw} of record.frames)raw.focus=update(raw);
   }
   let cues;
-  for(const {key,channel,delay=33,methods,offsets:scope} of design){
+  for(const {key,channel,channels,delay=33,methods,offsets:scope} of design){
     const obs=playback(scene,record,opt,{channel,delay,signal:methods.includes('ratio')});
     const groups=[{key:'',methods}];
-    if(scope){
+    if(scope==='fold'||scope==='twin'){
+      const two=scope==='twin',track=course(scene),stream=folded(track,u,opt,record,two);
+      row.quality={};
+      for(const id of two?['twin','middle']:['fold']){
+        const values=replayFold(track,stream,{...opt,two,yaw:id!=='middle'},delay),cm=values.map(v=>v.cm);
+        row.quality[id]=offsetQuality(track,cm,values);
+        groups.push({key:id,methods:['D'],cm});
+      }
+      groups.push({key:'truth',methods:['D'],cm:track.poses.map(p=>p.lean)});
+    }else if(scope){
       cues??=offsets(course(scene),u,scope);
       row.quality=cues.quality;
       for(const [key,cm] of Object.entries(cues.out)){
@@ -98,7 +133,16 @@ export function one(entry,idx,ctx,trace=null){
         groups.push({key,methods,cm});
       }
     }
-    const alarms=assess(obs,model,groups,trace&&((name,v)=>trace(key,name,v)));
+    const track=trace&&((name,v)=>trace(key,name,v));
+    if(channels){
+      const list=groups.map(({key,cm})=>({key,cm,variants:['D',...channels.flatMap(c=>
+        (scope?['within']:['centre','within','margin']).map(g=>c+'.'+g))]}));
+      const {alarms,points}=protect(obs,record,model,validate(opt).hz,channels,list,track);
+      row.hit=obs.hit?.part??null;row.stop=obs.stop;
+      row.views[key]={point:obs.point,echo:obs.echo,any:obs.any,alarms,extra:points};
+      continue;
+    }
+    const alarms=assess(obs,model,groups,track);
     row.hit=obs.hit?.part??null;row.stop=obs.stop;
     row.views[key]={point:obs.point,echo:obs.echo,any:obs.any,alarms};
   }
@@ -112,7 +156,7 @@ export function inspect(entry,ctx){
 }
 
 export const files=['scores','flow','judge','shoot','weak','gait','neck','neck-rig','marker','stripe','crop',
-  'marker-camera','thin','thin-signal'].map(n=>'../filament/'+n).concat([
+  'marker-camera','thin','thin-signal','supplement','fold','status'].map(n=>'../filament/'+n).concat([
     'stream','acquisition','choices','online','relay','blind-body','body-imu','hints',
     'imu','travel','condition','optical','wearable','ribbon','lanes','edge','surfaces','trees',
     'dispatch','../occupancy/harness','../occupancy/points','../engine','../run','../course',

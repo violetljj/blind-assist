@@ -4,6 +4,7 @@ import {course} from '../sweep/stream.mjs';
 import {worldPolicies} from '../sweep/blind-body.mjs';
 import {score} from '../occupancy/harness.mjs';
 import {reader,chooseDepth,headReader,baseline} from './flow.mjs';
+import {positions,separated,supplement,guards} from './supplement.mjs';
 
 const EPS=1e-8;
 function matches(q,boxes){
@@ -76,4 +77,51 @@ export function trim(x){
   const box=spec.scene[0];
   return {id,group,family,seed,kind,ambient,gait,speed:spec.cfg.speed,
     rho:box?.rho,h:box?.h};
+}
+
+// The original receiver and predictor only ever see their own main view.
+// The offline scorer registers the union of measured supports by timestamp.
+export function protect(obs,record,model,hz,channels,groups,trace){
+  const rules={},points=Object.fromEntries(channels.map(k=>[k,null]));
+  let i=0;
+  const ticks=obs.ticks.map(({p,f})=>{
+    if(!f)return {p,f};
+    const {raw}=record.frames[i++];
+    if(f.t!==raw.t)throw Error('Wrong auxiliary sample');
+    const hits={},all=f.points.slice();
+    for(const name of channels){
+      const source=name==='near'?separated(raw.depth,raw.secondary,raw.secondarySignal):
+        name==='window'?raw.weak[name]:raw.focus[name];
+      hits[name]=positions(f,source);
+      const [x,y,s]=obs.origins.get(f.t);
+      for(const {source:q} of hits[name]){
+        all.push(q);
+        if(obs.hit&&points[name]===null&&matches([q[0]+x,q[1]+y,q[2]+s],obs.boxes))points[name]=p.t;
+      }
+    }
+    return {p,f:{t:f.t,main:f,hits,points:all}};
+  });
+  for(const {key,cm,variants} of groups){
+    let read;
+    for(const variant of variants){
+      const label=key?key+'~'+variant:variant;
+      const [channel,zone]=variant.split('.');
+      if(channel!=='D'&&(!channels.includes(channel)||!Object.hasOwn(guards,zone)))
+        throw Error('Invalid extra rule '+variant);
+      rules[label]=cfg=>{
+        read??=headReader(cfg,model,['D']);
+        const add=zone?supplement(cfg,{zone,hz}):null;
+        let i=0;
+        return (p,f)=>{
+          const value=cm?cm[i++]:0;
+          const answer=read('D',value,p,f?.main??null);
+          const pose=value?{...p,x:cfg.mount==='forehead'?-value:0,lean:value}:p;
+          return add?add(pose,f?.main??null,answer,f?.hits[channel]):answer;
+        };
+      };
+    }
+  }
+  const alarms=Object.fromEntries(score({...obs,ticks},worldPolicies(obs,rules),trace)
+    .map(r=>[r.name,compact(r)]));
+  return {alarms,points};
 }

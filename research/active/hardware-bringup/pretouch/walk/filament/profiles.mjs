@@ -8,7 +8,13 @@ export const settings={
   lift:{hz:6,exposure:38,pitch:14},
   rigid:{mount:'rigid',pitch:-8},head:{mount:'forehead',pitch:-8},
   brow:{mount:'forehead',pitch:0},dip:{mount:'forehead',pitch:-16},
-  dense:{sub:16}
+  dense:{sub:16},
+  arc:{pitch:10,exposure:22,hz:10},mid:{pitch:10,exposure:38,hz:6},
+  brisk:{pitch:10,exposure:18,hz:12},full:{pitch:10,exposure:15,hz:15},
+  up:{pitch:18,exposure:38,hz:6},high:{pitch:18,exposure:22,hz:10},
+  lean:{pitch:12,exposure:30,hz:6},track:{pitch:-8,mount:'forehead',exposure:22,hz:10},
+  lock:{pitch:-8,mount:'forehead',exposure:38,hz:6},
+  refine:{pitch:14,exposure:38,hz:6,sub:16}
 };
 export function optics(key){
   const [channel,mode,flag,...rest]=key.split('.');

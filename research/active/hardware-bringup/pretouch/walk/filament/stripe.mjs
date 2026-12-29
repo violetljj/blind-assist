@@ -6,7 +6,7 @@ const {start,cols,bins}=tiles;
 const per=299792458*1e-7*.25/2,step=Math.tan(Math.PI/8)/4;
 const cm=cell.map(z=>per/Math.hypot(1,(z%8-3.5)*step,(3.5-(z>>3))*step));
 const bound=(x,low,high)=>Math.max(low,Math.min(high,x));
-export const variants=['local','sweep','tight','wide'];
+export const variants=['local','sweep','tight','wide','steady','singleFrame','faint'];
 const subspace=(t,a)=>[t-1,t+1].some(j=>a[j]>a[t]);
 
 // Transform the matched count sum to roughly stabilise shot-noise variance.
@@ -66,14 +66,14 @@ export function stripe({slots,exposure}){
     const dt=memory.map(a=>t-a.t);
     for(let y=0;y<cell.length;y++){
       const original=depth[cell[y]];
-      const picks=[null,null,null,null],power=[0,0,0,0];
+      const picks=variants.map(()=>null),power=variants.map(()=>0);
       for(let i=4;i<bins-4;i++){
         const k=y*bins+i,own=q[k];
         if(own<1.65||subspace(k,q)||own===q[k-1])continue;
         const current=centre(k,y,tile,bg);
         if(!current||original&&original-current[1]<60)continue;
         const x=(start+i+.5)*cm[y];
-        let local=0,history=0,tight=0,wide=0;
+        let local=0,history=0,tight=0,wide=0,solo=0,timeScore=0,light=0;
         for(const side of [-1,1]){
           const max=Math.min(4,side===1?cols-y%cols:y%cols+1);
           for(let n=2;n<=max;n++){
@@ -82,6 +82,8 @@ export function stripe({slots,exposure}){
             if(!now||now.second<.7)continue;
             const first=now.sum/Math.sqrt(n);
             if(own>=2.65&&now.second>=1.5)local=Math.max(local,first);
+            if(own>=(bg<1?2.65:3.15)&&now.second>=2)solo=Math.max(solo,first);
+            if(own>=2.25&&now.second>=1.75)light=Math.max(light,first);
             if(first<2.75||!dt.length)continue;
             for(const speed of [85,120,155]){
               let sum=now.sum,end=Math.min(own,4.6),joins=0;
@@ -103,12 +105,16 @@ export function stripe({slots,exposure}){
                 if(own>=2&&border>=3.2&&joins>0)history=Math.max(history,pooled);
                 if(own>=2.4&&border>=3.85&&joins>0)tight=Math.max(tight,pooled);
                 if(border>=2.55&&joins>0)wide=Math.max(wide,pooled);
+                if(joins===time-1&&first>=3.25&&now.second>=1.4&&own>=2.55&&border>=4.15)
+                  timeScore=Math.max(timeScore,pooled);
               }
             }
           }
         }
         const votes=[local/5.95,Math.max(local/5.95,history/6.4),
-          Math.max(local/6.12,tight/6.8),Math.max(local/5.7,wide/6.1)];
+          Math.max(local/6.12,tight/6.8),Math.max(local/5.7,wide/6.1),
+          Math.max(solo/(bg<1?5.7:6.35),timeScore/(bg<1?6.75:7.65)),
+          solo/(bg<1?5.7:6.35),bg<1?Math.max(light/5.45,history/6.75):solo/6.35];
         for(let a=0;a<votes.length;a++)if(votes[a]>=1){
           const rank=votes[a]+Math.min(own,6)*.07;
           if(rank>power[a]){picks[a]=current;power[a]=rank}

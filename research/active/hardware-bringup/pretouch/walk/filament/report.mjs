@@ -13,8 +13,8 @@ export function measure(pair,v,name){
   const a=pair[0],b=pair.at(-1);
   const x=a.views[v],y=b.views[v];
   const u=x.alarms[name],w=y.alarms[name];
-  const pos=!!a.positive,fp=+(w.first!==null);
   check(u&&w,'Missing score '+v+'/'+name);
+  const pos=!!a.positive,fp=+(w.first!==null);
   check(pos===(pair.length===2)&&!b.positive&&!!a.hit===pos&&!b.hit,'Pairing');
   const t=+(u.outcome==='timely');
   const prior=s=>+(pos&&s!==null&&a.stop-s>=.8-EPS);
