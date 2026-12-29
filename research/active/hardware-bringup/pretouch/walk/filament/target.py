@@ -1,4 +1,5 @@
 """A4 landscape calibration sheet, all physical dimensions in mm."""
+import math
 import os
 import sys
 from pathlib import Path
@@ -54,7 +55,7 @@ def sheet(path, regular, bold):
         ("打印", "选择实际大小", "核对上方 100 mm 刻度"),
         ("裁下", "沿角标裁下完整纸条", "先用白芯 9 mm 的一条"),
         ("放置", "纸条水平，黑环面向下", "距上视镜头约 27 cm"),
-        ("移动", "向两侧各平移 4、8 cm", "再绕中点转动 25°"),
+        ("移动", "参照第 2 页的转轴", "分开测平移与转头"),
     ]
     for k, d in enumerate((6, 9, 12, 15)):
         y = 47 + k * 38
@@ -87,7 +88,83 @@ def sheet(path, regular, bold):
     line(12, 191.5, 285, 191.5)
     text(12, 198.5, "台架用途", 8, "CNB", accent)
     text(31, 198.5, "平移和转动分开测。记录图中每个白芯的直径、双点是否都在画面内，以及估计横移与刻度的差值。", 8, "CN", cool)
-    text(285, 198.5, "01   /   01", 8, "Helvetica-Bold", cool, "right")
+    text(285, 198.5, "01   /   02", 8, "Helvetica-Bold", cool, "right")
+    c.showPage()
+
+    # Top face of a separate carrier. The two marks are on its underside.
+    # Rotating the pair about its own midpoint would offset the estimate
+    # by 105*sin(yaw) mm. Align the ruler at the fixed pivot instead.
+    text(12, 10.4, "BLINDASSIST    /    OPTICAL BENCH     02", 8, "Helvetica-Bold", accent)
+    text(12, 20.5, "模拟头部转轴", 20, "CNB")
+    text(65, 20.1, "俯视图     /     让印字的一面朝上，镜头从下方向上看", 9, "CN", cool)
+    text(285, 10.4, "A4    /    100%", 8, "Helvetica-Bold", accent, "right")
+    text(285, 20.1, "单面打印两页", 9, "CNB", ink, "right")
+    line(12, 25, 285, 25, ink, .28)
+
+    left, top, right, bottom = 51, 35, 246, 175
+    mid, strip, pivot = 148.5, top + 17.5, bottom - 17.5
+    assert pivot - strip == 105 and right - left == 195
+    line(left, top, right, top, ink, .3)
+    line(left, top, left, bottom, ink, .3)
+    line(right, top, right, bottom, ink, .3)
+    line(left, bottom, right, bottom, ink, .3)
+    text(mid, 32, "前方", 8, "CNB", accent, "center")
+    text(mid, 50.9, "纸条贴在背面，齐上沿和两侧", 10.5, "CNB", ink, "center")
+    text(mid, 58.5, "195 × 35 mm", 9, "Helvetica", cool, "center")
+    for x in xs:
+        line(x - 5, strip, x + 5, strip)
+        line(x, strip - 5, x, strip + 5)
+        c.setLineWidth(.22 * mm)
+        c.setStrokeColor(HexColor(cool))
+        c.circle(x * mm, (210 - strip) * mm, 9 * mm, fill=0, stroke=1)
+    line(left, 70, right, 70, cool, .2)
+    for x in (mid, left + 1, right - 1):
+        line(x, top, x, top + 2, accent, .4)
+    for y in (strip, pivot):
+        line(right - 12, y, right + 7, y, cool, .18)
+        line(right + 5.5, y - 1, right + 7.5, y + 1, cool, .25)
+    line(right + 6.5, strip, right + 6.5, pivot, cool, .18)
+    text(256, 102.3, "105 mm", 11, "Helvetica-Bold", accent)
+    text(256, 109, "转轴到双点连线", 8, "CN", cool)
+
+    def radial(deg, radius):
+        a = math.radians(deg)
+        return mid + radius * math.sin(a), pivot - radius * math.cos(a)
+
+    for i in range(-30, 31):
+        a, b = radial(i, 63), radial(i, 63 + (4 if i % 5 == 0 else 1.8))
+        line(*a, *b, cool, .25 if i % 5 == 0 else .12)
+        if i < 30:
+            line(*a, *radial(i + 1, 63), cool, .18)
+    for deg, label in [(-25, "25°"), (0, "0°"), (25, "25°")]:
+        line(mid, pivot, *radial(deg, 67), accent, .37)
+        x, y = radial(deg, 73)
+        text(x, y + 1, label, 10, "Helvetica-Bold", accent, "center")
+    line(mid - 8, pivot, mid + 8, pivot, ink, .3)
+    line(mid, pivot - 8, mid, pivot + 8, ink, .3)
+    c.setStrokeColor(HexColor(ink))
+    c.circle(mid * mm, (210 - pivot) * mm, 3 * mm, fill=0, stroke=1)
+    text(mid, 171, "头中心   /   固定转轴", 9, "CNB", ink, "center")
+    for x, number, title, a, b in [
+            (60, "01", "做底板", "按外框裁 195 × 140 mm 硬纸板。", "正面贴本图，反面朝下贴双点。"),
+            (190, "02", "只转头", "转轴对准固定中心，保持水平。", "让三条线轮流对齐同一前向线。"),
+            (60, "03", "只平移", "下方刻度条固定在支架上。", "不转动，转轴左右移 4、8 cm。"),
+            (190, "04", "看读数", "只转时估计横移应接近零。", "平移时比较读数与刻度之差。")]:
+        y = 91 if number in ("01", "02") else 137
+        text(x, y, number, 10, "Helvetica-Bold", accent)
+        text(x + 7, y, title, 10, "CNB", ink)
+        text(x, y + 7.5, a, 8, "CN", cool, limit=51)
+        text(x, y + 13.5, b, 8, "CN", cool, limit=51)
+    line(left, 182, right, 182)
+    text(12, 191.5, "平移刻度条", 9, "CNB", accent)
+    text(12, 197.3, "沿上方细线裁下", 8, "CN", cool)
+    line(mid - 80, 193, mid + 80, 193, ink, .25)
+    for k in range(-80, 81):
+        size = 5 if k % 40 == 0 else 3 if k % 10 == 0 else 1
+        line(mid + k, 193 - size, mid + k, 193, ink, .3 if k % 40 == 0 else .14)
+        if k % 40 == 0:
+            text(mid + k, 198.4, "0" if not k else f"{k:+d} mm", 8, "Helvetica-Bold", cool, "center")
+    text(285, 198.5, "02   /   02", 8, "Helvetica-Bold", cool, "right")
     c.showPage()
     c.save()
 
