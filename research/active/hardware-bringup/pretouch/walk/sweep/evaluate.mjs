@@ -2,7 +2,7 @@
 // Rerunning the same record with different extrinsics doesn't resample a photon.
 import {policies} from '../occupancy/design.mjs';
 import {score} from '../occupancy/harness.mjs';
-import {replay} from './stream.mjs';
+import {assisted as replay} from './assist.mjs';
 import {evidence,decide,level,fastPoint} from './ribbon.mjs';
 import {lanes} from './lanes.mjs';
 
@@ -49,6 +49,7 @@ export function compare(item,mode,ctx,trace=null){
 }
 
 export function operatingModes(unit,view){
+  if(Array.isArray(view)&&view.length&&new Set(view).size===view.length)return view;
   if(view==='attitudes')return ['fixed','start','imu','attitude','oracle'];
   if(view==='standard')return [operating(unit.kind)];
   throw Error('Unknown view '+view);

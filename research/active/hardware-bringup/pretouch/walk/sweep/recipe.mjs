@@ -14,5 +14,14 @@ export function recipe(name,stage){
       {name:'depth',config:parameters('d')},{name:'quality',config:parameters('q')}
     ]};
   }
+  if(name==='pose-pilot'&&stage==='lab'){
+    return {view:'attitudes',base:['p1','lanes'],branches:[
+      {name:'depth',config:{depth:{guard:'core',horizon:1.15,cut:.65}}},
+      {name:'quality',config:{quality:{guard:'core',horizon:1.15,cut:.65}}}
+    ]};
+  }
+  if(name==='mount-pilot'&&stage==='lab'){
+    return {...recipe('pose-pilot',stage),view:['imu','yaw','tilt','panel','drift','fused','skew']};
+  }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

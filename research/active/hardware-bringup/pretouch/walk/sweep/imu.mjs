@@ -157,3 +157,4 @@ export function motion(kind,seed,offset=0){
     return filter(t);
   }};
 }
+export {sensor as sampleIMU};

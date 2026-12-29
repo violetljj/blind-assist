@@ -2,6 +2,7 @@
 import {join} from 'node:path';
 import {writeFileSync} from 'node:fs';
 import {read,open} from './pool.mjs';
+import {operatingModes} from './evaluate.mjs';
 
 const ok=(yes,info)=>{if(!yes)throw Error(info)};
 const timely=r=>r.outcome==='timely';
@@ -57,8 +58,7 @@ export function reduce(root,stage,name){
   const {names}=meta;
   const source=open(join(root,'records',stage),false);
   ok(meta.source===source.run.digest,'recording changed');
-  const attitudes=meta.design.view==='attitudes',sparse=names.length>40;
-  const modes=attitudes?5:1,nMethods=names.length;
+  const sparse=names.length>40,nMethods=names.length;
   const rows=new Map(),changes=new Map(),seen=new Set();
   let count=0;
   for(let i=0;i<run.count;i++){
@@ -66,7 +66,8 @@ export function reduce(root,stage,name){
     ok(records.length%2===0,'split pair '+i);
     for(let j=0;j<records.length;j+=2){
       const a=records[j],b=records[j+1],x=a[0],y=b[0];
-      ok(a.length===modes*nMethods&&a.length===b.length,'missing method');
+      const modes=operatingModes(x,meta.design.view);
+      ok(a.length===modes.length*nMethods&&a.length===b.length,'missing method');
       const key=[x.id,x.kind,x.offset,x.seed,x.wearSeed,x.rho,x.ambient].join(':');
       ok(!seen.has(key),'duplicate condition');seen.add(key);
       count+=a.length+b.length;
@@ -85,6 +86,7 @@ export function reduce(root,stage,name){
         ok(u.stop===x.stop&&v.stop===y.stop&&u.frames===x.frames&&v.frames===y.frames,'window');
         for(const f of fields.slice(1))ok(u[f]===v[f],'unmatched '+f);
         const {kind,mode,name:method}=u;
+        ok(mode===modes[Math.floor(k/nMethods)],'wrong mode');
         for(const [field,value] of strata){
           const stat=aggregate(rows,[kind,mode,field,value,method].join('|'),()=>({
             kind,mode,field,value,method,n:0,timely:0,late:0,silent:0,unmatched:0,fp:0,
