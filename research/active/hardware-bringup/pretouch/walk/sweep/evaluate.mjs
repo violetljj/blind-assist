@@ -14,6 +14,8 @@ import {DEPTH,SIGNAL} from './choices.mjs';
 import {timeOverride} from './acquisition.mjs';
 import {travel} from './travel.mjs';
 import {predictor} from './online.mjs';
+import {adapters,makeHint,expand} from './hints.mjs';
+import {course} from './stream.mjs';
 
 export function replay(scene,record,mode,quality=false){
   const [route,...modifiers]=mode.split('+');
@@ -27,7 +29,13 @@ export function replay(scene,record,mode,quality=false){
   if(rate.length>1||rate.length&&variant!=='straight')throw Error('Invalid travel mode');
   if(rate.length)masked=travel(masked,rate[0]);
   masked.unit.mode=mode;
-  return condition(masked,record,modifiers.filter(m=>m!==rate[0]));
+  const hints=modifiers.filter(m=>adapters.includes(m));
+  if(hints.length>1||hints.length&&variant!=='straight')throw Error('Invalid displacement mode');
+  const [hint]=hints;
+  const out=condition(masked,record,modifiers.filter(m=>m!==rate[0]&&m!==hint));
+  if(!hint)return out;
+  if(hint.startsWith('span'))return {...out,span:Number(hint.slice(4))};
+  return makeHint(out,course(scene).poses,hint);
 }
 
 const old=policies('p1');
@@ -73,11 +81,18 @@ export function compare(item,mode,ctx,trace=null){
   for(const {model,config,group} of ctx.branches){
     if(!model?.quality)Object.assign(run,rankers(model,config,group));
   }
-  if(Object.keys(run).length)result.push(...score(obs,worldPolicies(obs,run),trace));
+  if(obs.span&&ctx.branches.some(b=>b.group!=='online'))
+    throw Error('Expanding a shared ranking state is not allowed');
+  const receive=(stream,methods)=>{
+    if(stream.span)methods=Object.fromEntries(Object.entries(methods).map(
+      ([key,make])=>[key,expand(make,stream.span)]));
+    return score(stream,worldPolicies(stream,methods),trace);
+  };
+  if(Object.keys(run).length)result.push(...receive(obs,run));
   let measured;
   for(const {model,config,group} of ctx.branches)if(model?.quality){
     measured??=replay(scene,record,mode,true);
-    result.push(...score(measured,worldPolicies(measured,rankers(model,config,group)),trace));
+    result.push(...receive(measured,rankers(model,config,group)));
   }
   return result;
 }

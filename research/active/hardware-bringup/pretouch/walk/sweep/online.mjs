@@ -20,8 +20,21 @@ export function setting(cfg,quality,regional=false){
     cut:quality&&regional&&head ? .63 : rule.cut};
 }
 
+// Optional shoulder rescue: a second independently delivered point agrees.
+// Re-querying one 15 Hz measurement at 60 Hz must never manufacture support.
+export function repeatedShoulder(){
+  let last=null,prior=null;
+  return fast=>{
+    if(!fast.source||!atShoulder(fast))return false;
+    if(!last||fast.captured>last.captured){prior=last;last=fast}
+    return !!prior&&prior.part===fast.part&&fast.captured>prior.captured&&
+      fast.captured-prior.captured<=.14&&Math.abs(fast.source[2]-prior.source[2])<=9&&
+      Math.hypot(fast.source[0]-prior.source[0],fast.source[1]-prior.source[1])<=21;
+  };
+}
+
 export function pointLane(cfg,params){
-  const step=fastPoint(cfg);
+  const step=fastPoint(cfg),confirm=params.shoulders==='repeat'?repeatedShoulder():null;
   let latest,last=-Infinity,handed=-Infinity,received=-Infinity,recent=null,pending=null;
   return {
     // Post only completed auxiliary updates. Reject late duplicates,
@@ -50,8 +63,8 @@ export function pointLane(cfg,params){
       const fast=step(p,f),point=fitPoint(fast,p,cfg);
       const age=p.t-Math.max(0,handed);
       const robust=gate({point},params)&&(age>2/60+EPS||enclosed(p,latest,cfg,fast));
-      const now=point&&(robust||params.wide&&!high(fast.part)||
-        params.shoulders&&atShoulder(fast)||age>=.15-EPS);
+      const protect=confirm?confirm(fast):params.shoulders&&atShoulder(fast);
+      const now=point&&(robust||params.wide&&!high(fast.part)||protect||age>=.15-EPS);
       const direct=now?fast:null;
       pending={direct,fast,t:p.t};
       return direct;
@@ -85,6 +98,8 @@ export function spatialLane(cfg,model,params){
 // Standalone low-latency version. Use the factories directly to put the
 // spatial lane on a separate worker; point processing does not require it.
 export function predictor(cfg,model=null,{regional=false,publish=null,variant='full',shoulders=false}={}){
+  if(![true,false,'repeat'].includes(shoulders)||!model&&shoulders==='repeat')
+    throw Error('Invalid shoulder mode');
   if(!model)return relay(cfg,null,shoulders?{...RULE,shoulders}:RULE,publish);
   const params={...setting(cfg,model.quality,regional),variant,shoulders};
   const front=pointLane(cfg,params),slow=spatialLane(cfg,model,params);

@@ -50,3 +50,17 @@ test('the additional fast gate depends on the predicted winner, not the actual b
     }
   }
 });
+
+test('a repeated shoulder needs two different packets on the same side and layer',async()=>{
+  const {repeatedShoulder}=await import('./online.mjs');
+  const step=repeatedShoulder();
+  const v=(captured,part='left',z=198)=>({part,captured,source:[-25,136,z]});
+  for(let i=0;i<4;i++)assert.equal(step(v(0)),false);
+  assert.equal(step(v(.067)),true);
+  assert.equal(step(v(.067)),true);
+  assert.equal(step(v(.133,'right')),false);
+  assert.equal(step(v(.2)),false);
+  assert.equal(step(v(.267,'left',255)),false);
+  assert.equal(step(v(.467,'left',255)),false);
+  assert.equal(step(v(.533,'left',250)),true);
+});

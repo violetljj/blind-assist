@@ -3,6 +3,7 @@
 import {panel,attitudes,limited,expected,anchorViews,activePanel,
   speedViews,wearable,primary,deployViews} from './choices.mjs';
 import {routes,clockRoutes,variants} from './dispatch.mjs';
+import {adapters} from './hints.mjs';
 
 function parameters(prefix){
   const config={};
@@ -13,6 +14,13 @@ function parameters(prefix){
 }
 const baselines=['p1','vote','lanes','none','all','one'];
 export function recipe(name,stage){
+  if(name==='hints'&&['field','head'].includes(stage)){
+    const extra=stage==='field'?{armD:{shoulders:true}}:{regionalD:{regional:true}};
+    return {view:[primary,...adapters.map(s=>primary+'+'+s)],base:['p1'],branches:[
+      {name:'geometry',group:'online',config:{R:{}}},
+      {name:'db',group:'online',sha:expected.db,config:{liveD:{},...extra}},
+      {name:'qb',group:'online',sha:expected.qb,config:{regionalQ:{regional:true}}}]};
+  }
   if(name==='arm'&&['four','field','shoulder'].includes(stage)){
     return {view:[primary],base:['p1'],branches:[
       {name:'geometry',group:'online',config:{R:{},armR:{shoulders:true}}},
@@ -109,6 +117,11 @@ export function recipe(name,stage){
     return {view:[primary],base:['p1','lanes','none','all','one'],branches:[
       {name:'db',group:'online',sha:expected.db,config:{
         liveD:{},noLink:{variant:'none'},allLink:{variant:'all'},oneLayer:{variant:'one'}}}]};
+  }
+  if(name==='repeat'&&['four','field','shoulder'].includes(stage)){
+    return {view:[primary],base:['p1'],branches:[
+      {name:'db',group:'online',sha:expected.db,config:{
+        liveD:{},armD:{shoulders:true},arm2:{shoulders:'repeat'}}}]};
   }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }
