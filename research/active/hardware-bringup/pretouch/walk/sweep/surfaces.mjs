@@ -1,6 +1,7 @@
 // Measured surfaces and local clearance features. No simulator imports, other
 // than the body dimensions. World cm, +S forward, no history from future ticks.
 import {body} from '../../model.mjs';
+import {borderFields,borderPower,border,boundary} from './edge.mjs';
 
 const BAND=8, EPS=1e-8;
 export const fields=[
@@ -163,7 +164,11 @@ function features(g,c,all,past,quality){
 
 // Keep detached summaries, not references to previous candidate arrays.
 // No class labels, material, motion regime, scene identifiers or clock index.
-export function surfaces(cfg,quality=false){
+export function schema(edge=false){
+  return edge?{fields:fields.concat(borderFields),extras:extras.concat(borderPower)}:{fields,extras};
+}
+
+export function surfaces(cfg,quality=false,edge=false){
   const history=[];
   let last=-Infinity;
   return (p,f)=>{
@@ -172,13 +177,22 @@ export function surfaces(cfg,quality=false){
     while(history.length&&history[0].t<last-.68-EPS)history.shift();
     const parts=body(cfg.height-p.duck,p.lean);
     const groups=components(f,quality);
-    const list=groups.map(g=>({...clearance(g,parts,p),t:f.t,peak:g.peak}));
+    const list=groups.map(g=>{
+      const c={...clearance(g,parts,p),t:f.t,peak:g.peak};
+      if(edge)c.bound=border(g,c,quality);
+      return c;
+    });
     const candidates=[];
     for(const [i,c] of list.entries()){
       const delta=c.s-p.s;
       if(c.d>15||delta< -13||delta>cfg.speed*1.55+13)continue;
       const past=historyFor(c,history);
       const inputs=features(groups[i],c,list,past,quality);
+      if(edge){
+        const z=boundary(c,past,parts,p,quality);
+        inputs.splice(fields.length,0,...z.slice(0,borderFields.length));
+        if(quality)inputs.push(...z.slice(borderFields.length));
+      }
       candidates.push({x:c.x,y:c.y,s:c.s,reach:c.reach,d:c.d,pt:c.pt,part:c.part,t:f.t,inputs});
     }
     history.push({t:last,list});

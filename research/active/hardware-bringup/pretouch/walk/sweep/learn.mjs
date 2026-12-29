@@ -103,7 +103,8 @@ if(import.meta.main){
   if(idx!==n)throw Error('Invalid row count');
   const options={rounds:+rounds,depth:+depth};
   const {trees,gain}=train(columns,y,w,options);
-  const body=JSON.stringify({quality,names,trees});
+  const edge=manifest.meta.options?.edge;
+  const body=JSON.stringify({quality,names,trees,...(edge?{edge}:null)});
   const ranking=names.map((name,i)=>[name,Math.round(gain[i])]).sort((a,b)=>b[1]-a[1]);
   const summary={source:run.digest,inputs:versions(['learn','trees']),name,n,
     positive:y.reduce((a,b)=>a+b,0),options,sha256:hash(body),ms:performance.now()-start};

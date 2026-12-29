@@ -26,5 +26,16 @@ export function recipe(name,stage){
   if(name==='echo-pilot'&&stage==='twins'){
     return {...recipe('pose-pilot','lab'),view:'echo'};
   }
+  if(name==='body-local'&&stage==='lab'){
+    return {...recipe('pose-pilot',stage),view:'body'};
+  }
+  if(name==='border'&&['lab','legacy'].includes(stage)){
+    const branches=['depth','de','db','ds','quality','qe','qb','qs'].map(name=>{
+      const config={};
+      for(const cut of [.52,.58,.64,.70,.76])config[name+'-'+cut]={guard:'core',horizon:1.15,cut};
+      return {name,config};
+    });
+    return {view:'standard',base:['p1','lanes'],branches};
+  }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {collide} from '../course.mjs';
 import {execute,open,read,worker} from './pool.mjs';
 import {replay} from './stream.mjs';
-import {surfaces,fields,extras} from './surfaces.mjs';
+import {surfaces,schema} from './surfaces.mjs';
 
 export function supported(c,boxes){
   let id=null;
@@ -22,11 +22,12 @@ export function supported(c,boxes){
 
 // Label a component by a body sweep at the CURRENT pose, not by looking up
 // positive/negative trial membership, future steering, or the closing time.
-export function rows({scene,record}){
+export function rows({scene,record},{edge=false,balance=false}={}){
+  const {fields,extras}=schema(edge);
   const {unit:u}=record;
   const mode=u.kind==='static'?'fixed':'imu';
   const {calibration:cfg,boxes,ticks}=replay(scene,record,mode,true);
-  const step=surfaces(cfg,true),samples=[];
+  const step=surfaces(cfg,true,edge),samples=[];
   for(const {p,f} of ticks){
     if(!f)continue;
     const candidates=step(p,f);
@@ -45,19 +46,29 @@ export function rows({scene,record}){
       samples.push([label,weight,...c.inputs]);
     }
   }
+  if(balance){
+    // So a brief usable glimpse can matter as much as a long easy sequence.
+    // Counts affect training weights only, never an inference input.
+    const total=[0,0];
+    for(const row of samples)total[row[0]]++;
+    for(const row of samples)row[1]*=Math.sqrt(14/total[row[0]]);
+  }
   return samples;
 }
 
 if(!isMainThread&&import.meta.main){
-  worker((i,dir)=>{
-    const rowsHere=read(dir,i).flatMap(rows);
+  worker((i,{dir,options})=>{
+    const rowsHere=read(dir,i).flatMap(example=>rows(example,options));
     return Float32Array.from(rowsHere.flat());
   });
 }else if(import.meta.main){
   const [root,n='8',tag='features']=process.argv.slice(2);
+  const options={edge:process.argv.includes('--edge'),balance:process.argv.includes('--balance')};
+  const {fields,extras}=schema(options.edge);
   const dir=join(root,'records','fit'),{manifest,run}=open(dir);
   if(manifest.meta.stage!=='fit')throw Error('Not the training split');
   await execute({url:import.meta.url,dir:join(root,tag),jobs:+n,count:run.count,
-    payload:dir,files:['extract','surfaces','stream','optical','../course','../../model','../../contact'],
-    meta:{source:run.digest,fields,extras}});
+    payload:{dir,options},files:['extract','surfaces','edge','stream','optical','../course',
+      '../../model','../../contact'],
+    meta:{source:run.digest,fields,extras,options}});
 }

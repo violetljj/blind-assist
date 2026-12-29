@@ -3,7 +3,7 @@
 // p1 trigger as an independent channel, even in the cautious variants.
 import {body,RATE} from '../../model.mjs';
 import {points} from '../occupancy/points.mjs';
-import {surfaces,fields,extras} from './surfaces.mjs';
+import {surfaces,schema} from './surfaces.mjs';
 import {probability} from './trees.mjs';
 
 const EPS=1e-8;
@@ -25,9 +25,10 @@ function near(a,b){
 }
 
 export function evidence(cfg,model){
+  const {fields,extras}=schema(model.edge);
   if(model.names.join('/')!==[...fields,...(model.quality?extras:[])].join('/'))
     throw Error('Feature schema changed');
-  const collect=surfaces(cfg,model.quality),instant=fastPoint(cfg);
+  const collect=surfaces(cfg,model.quality,model.edge),instant=fastPoint(cfg);
   let prior=[],last=-Infinity;
   return (p,f)=>{
     const fast=instant(p,f),point=fitPoint(fast,p,cfg);
