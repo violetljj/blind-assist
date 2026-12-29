@@ -44,3 +44,16 @@ export function activePanel(view){
     {name:'qb',group:'recheck',sha:expected.qb,config:{liveQ:live}}
   ]};
 }
+
+export const speedViews=['','+nominal','+brisk','+flow','+buffer']
+  .map(v=>'body/straight@33+sync'+v);
+
+export function wearable(view,head=false){
+  const depth={liveD:{}},strength={liveQ:{},regionalQ:{regional:true}};
+  if(head)depth.regionalD={regional:true};
+  return {view,base:['p1'],branches:[
+    {name:'geometry',group:'online',config:{R:{}}},
+    {name:'db',group:'online',sha:expected.db,config:depth},
+    {name:'qb',group:'online',sha:expected.qb,config:strength}
+  ]};
+}

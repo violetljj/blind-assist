@@ -186,7 +186,7 @@ export function surfaces(cfg,quality=false,edge=false){
     const candidates=[];
     for(const [i,c] of list.entries()){
       const delta=c.s-p.s;
-      if(c.d>15||delta< -13||delta>cfg.speed*1.55+13)continue;
+      if(c.d>15||delta< -13||delta>(p.rate??cfg.speed)*1.55+13)continue;
       const past=historyFor(c,history);
       const inputs=features(groups[i],c,list,past,quality);
       if(edge){

@@ -7,7 +7,19 @@ import {surfaces,schema} from './surfaces.mjs';
 import {probability} from './trees.mjs';
 
 const EPS=1e-8;
-export const fastPoint=c=>points(c,{duration:0,padding:0,advance:1.15});
+export function fastPoint(c){
+  const make=speed=>points({...c,speed},{duration:0,padding:0,advance:1.15});
+  let rate=c.speed,step=make(rate);
+  return (p,f)=>{
+    // A new closing speed can only be observed with a new delivered packet.
+    // p1 never retains older packets after accepting a fresh one.
+    if(f&&p.rate!==undefined&&rate!==p.rate){
+      rate=p.rate;
+      step=make(rate);
+    }
+    return step(p,f);
+  };
+}
 export const level=v=>Math.max(v.left,v.right);
 const none=Object.freeze({left:0,right:0,source:null,part:null,captured:null});
 
@@ -16,7 +28,7 @@ export function fitPoint(fast,p,cfg){
   const [x,y,s]=fast.source;
   const a=body(cfg.height-p.duck,p.lean).find(f=>f.id===fast.part);
   const q=((x-p.x-a.p[0])/a.r[0])**2+((y-a.p[1])/a.r[1])**2;
-  const ttc=(s-p.s-a.r[2]*Math.sqrt(Math.max(0,1-q)))/cfg.speed;
+  const ttc=(s-p.s-a.r[2]*Math.sqrt(Math.max(0,1-q)))/(p.rate??cfg.speed);
   return {x,y,s,d:(Math.sqrt(q)-1)*Math.min(a.r[0],a.r[1]),ttc};
 }
 
@@ -49,7 +61,7 @@ export function evidence(cfg,model){
       const age=p.t-c.t-cfg.delay/1000;
       if(age>.20+EPS||Math.abs(c.base.x-p.x)>4||Math.abs(c.base.lean-p.lean)>3||
         Math.abs(c.base.duck-p.duck)>3)continue;
-      const ttl=(c.s-p.s-c.reach)/cfg.speed;
+      const ttl=(c.s-p.s-c.reach)/(p.rate??cfg.speed);
       if(c.s<p.s-12||ttl>1.4)continue;
       const confidence=c.conf-Math.max(0,age-1/RATE)*.7;
       if(point&&near(c,point)&&confidence>corroboration){

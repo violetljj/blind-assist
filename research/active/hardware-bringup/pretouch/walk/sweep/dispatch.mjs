@@ -30,7 +30,7 @@ export function enclosed(p,frame,cfg,fast,scale=1){
     const q=dx*dx+dy*dy;
     if(q>1)return false;
     const ds=s-p.s+r[2]*i+u[2]*j,half=rs*Math.sqrt(1-q);
-    if(ds < -half||ds-half>1.15*cfg.speed)return false;
+    if(ds < -half||ds-half>1.15*(p.rate??cfg.speed))return false;
   }
   return true;
 }
@@ -72,7 +72,7 @@ export function pipeline(cfg,model,params){
     });
     const answer=resolve(p,state,aux);
     queue=[{t:p.t,p,options:state.options,answer},...queue.slice(0,8)];
-    return {p,quick,queue,aux,speed:cfg.speed};
+    return {p,quick,queue,aux,speed:p.rate??cfg.speed};
   };
 }
 

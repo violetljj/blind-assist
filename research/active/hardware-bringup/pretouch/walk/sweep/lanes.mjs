@@ -123,7 +123,7 @@ function project(cfg,variant,memory,pose){
         if(Math.abs(x)>r[0]+14||Math.abs(y)>r[1]+14)continue;
         const m=contact(a,b,age,x,y,r);
         if(!m)continue;
-        const horizon=cfg.speed*(b?1.10:1.15);
+        const horizon=(pose.rate??cfg.speed)*(b?1.10:1.15);
         const weight=.6+.4*clamp(m.overlap/4)-age*.5;
         events.push({s,half:m.half,accepted:m.accepted,horizon,weight,id,
           source:[cx+m.x,cy+m.y,s],t:f.t});

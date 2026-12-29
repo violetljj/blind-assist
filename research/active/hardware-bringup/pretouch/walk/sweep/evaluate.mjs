@@ -12,6 +12,8 @@ import {condition} from './condition.mjs';
 import {pipeline,decision,recheck,guarded} from './dispatch.mjs';
 import {DEPTH,SIGNAL} from './choices.mjs';
 import {timeOverride} from './acquisition.mjs';
+import {travel} from './travel.mjs';
+import {predictor} from './online.mjs';
 
 export function replay(scene,record,mode,quality=false){
   const [route,...modifiers]=mode.split('+');
@@ -20,9 +22,12 @@ export function replay(scene,record,mode,quality=false){
   if(rest.length||duplicate.length)throw Error('Bad observation adapter');
   if(ms!==undefined)record=timeOverride(record,Number(ms));
   const obs=peaks(scene,record,view,quality);
-  const masked=variant?bodyEstimate(obs,variant):obs;
+  let masked=variant?bodyEstimate(obs,variant):obs;
+  const rate=modifiers.filter(m=>['nominal','brisk','flow','buffer'].includes(m));
+  if(rate.length>1||rate.length&&variant!=='straight')throw Error('Invalid travel mode');
+  if(rate.length)masked=travel(masked,rate[0]);
   masked.unit.mode=mode;
-  return condition(masked,record,modifiers);
+  return condition(masked,record,modifiers.filter(m=>m!==rate[0]));
 }
 
 const old=policies('p1');
@@ -34,6 +39,8 @@ export function methods(){
 // Share per-tick candidate extraction across parameter variations, never
 // between trajectories and never from a later clock tick.
 function rankers(model,config,group){
+  if(group==='online')return Object.fromEntries(Object.entries(config)
+    .map(([name,options])=>[name,cfg=>predictor(cfg,model,options)]));
   let step,stamp,state;
   const schedule=['schedule','recheck','guarded'].includes(group);
   return Object.fromEntries(Object.entries(config).map(([name,params])=>[name,cfg=>{

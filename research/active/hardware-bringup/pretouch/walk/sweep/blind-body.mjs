@@ -52,9 +52,9 @@ export function worldPolicies(obs,policies){
     return (p,f)=>{
       const v=receive(p,f);
       if(!v.source)return v;
-      const [dx,dy]=obs.origins.get(v.captured);
+      const [dx,dy,ds=0]=obs.origins.get(v.captured);
       const [x,y,s]=v.source;
-      return {...v,source:[x+dx,y+dy,s]};
+      return {...v,source:[x+dx,y+dy,s+ds]};
     };
   }]));
 }
