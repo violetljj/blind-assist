@@ -148,3 +148,24 @@ export function clockRoutes(prefix){
   config[prefix+'-auto-off']={lag:-1,branch:'auto'};
   return config;
 }
+
+// Give the unanchored body part a separately visible tolerance. Current
+// surgical comparison: no software delay, same point fast path as C.
+export function guarded(state,{cut,reserve,credit,wide=false},forehead){
+  const {quick,p,queue,aux}=state;
+  const outside=part=>(part==='head'||part==='neck')!==forehead;
+  if(quick.full||wide&&quick.point&&outside(quick.fast.part))return quick.fast;
+  const options=queue[0].options.map(a=>outside(a.c.part)?
+    {...a,confidence:Math.min(1,a.confidence+reserve)}:a);
+  return resolve(p,{options},{...aux,cut,credit});
+}
+
+export function variants(name){
+  const config={};
+  const credit=name.startsWith('q')?0:.14;
+  for(const cut of [.52,.58,.63,.70,.77])for(const bonus of [0,.10,.20]){
+    config[[name,cut,bonus].join('-')]={cut,credit,reserve:bonus};
+    if(!bonus)config[[name,cut,'wide'].join('-')]={cut,credit,reserve:0,wide:true};
+  }
+  return config;
+}

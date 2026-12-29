@@ -9,7 +9,7 @@ import {evidence,decide,level,fastPoint} from './ribbon.mjs';
 import {lanes} from './lanes.mjs';
 import {tracker,resolve,gate} from './relay.mjs';
 import {condition} from './condition.mjs';
-import {pipeline,decision,recheck} from './dispatch.mjs';
+import {pipeline,decision,recheck,guarded} from './dispatch.mjs';
 import {DEPTH,SIGNAL} from './choices.mjs';
 import {timeOverride} from './acquisition.mjs';
 
@@ -35,12 +35,13 @@ export function methods(){
 // between trajectories and never from a later clock tick.
 function rankers(model,config,group){
   let step,stamp,state;
-  const schedule=group==='schedule'||group==='recheck';
+  const schedule=['schedule','recheck','guarded'].includes(group);
   return Object.fromEntries(Object.entries(config).map(([name,params])=>[name,cfg=>{
     step??=schedule?pipeline(cfg,model,model.quality?SIGNAL:DEPTH):
       group?tracker(cfg,model,group):evidence(cfg,model);
     return (p,f)=>{
       if(p!==stamp){stamp=p;state=step(p,f)}
+      if(group==='guarded')return guarded(state,params,cfg.mount==='forehead');
       if(schedule)return group==='recheck'?recheck(state,params):decision(state,params);
       const answer=group?resolve(p,state,params):decide(p,state,params);
       if(group&&gate(state,params)&&state.fast!==answer)throw Error('Replaced immediate point');

@@ -1,7 +1,7 @@
 // A coarse search, open development only. The physical fit and tuning
 // geometries are disjoint. Older occupancy examples are never the exam.
 import {panel,attitudes,limited,expected,anchorViews,activePanel} from './choices.mjs';
-import {routes,clockRoutes} from './dispatch.mjs';
+import {routes,clockRoutes,variants} from './dispatch.mjs';
 
 function parameters(prefix){
   const config={};
@@ -88,6 +88,10 @@ export function recipe(name,stage){
       base:['p1'],branches:[
         {name:'db',group:'recheck',config:clockRoutes('D'),sha:expected.db},
         {name:'qb',group:'recheck',config:clockRoutes('Q'),sha:expected.qb}]};
+  }
+  if(name==='margins'&&['headmid','four'].includes(stage)){
+    return {view:[anchorViews[0],anchorViews[1]],base:['p1'],branches:
+      ['db','dm','dmini','qb','qm','qmini'].map(name=>({name,group:'guarded',config:variants(name)}))};
   }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

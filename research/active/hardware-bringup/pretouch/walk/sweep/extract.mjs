@@ -4,7 +4,8 @@ import {isMainThread} from 'node:worker_threads';
 import {join} from 'node:path';
 import {collide} from '../course.mjs';
 import {execute,open,read,worker} from './pool.mjs';
-import {replay} from './stream.mjs';
+import {course} from './stream.mjs';
+import {replay} from './evaluate.mjs';
 import {surfaces,schema} from './surfaces.mjs';
 
 export function supported(c,boxes){
@@ -22,22 +23,30 @@ export function supported(c,boxes){
 
 // Label a component by a body sweep at the CURRENT pose, not by looking up
 // positive/negative trial membership, future steering, or the closing time.
-export function rows({scene,record},{edge=false,balance=false}={}){
+export function rows({scene,record},{edge=false,balance=false,masked=false}={}){
   const {fields,extras}=schema(edge);
   const {unit:u}=record;
-  const mode=u.kind==='static'?'fixed':'imu';
-  const {calibration:cfg,boxes,ticks}=replay(scene,record,mode,true);
+  const simple=u.kind==='static'?'fixed':'imu';
+  const modes=['body/straight','body/straight+gain','bodyPanel/straight',
+    'bodyGuard/straight+sync+gain'];
+  const mode=masked?modes[(u.wearSeed>>>4)%modes.length]:simple;
+  const {calibration:cfg,boxes,ticks,origins}=replay(scene,record,mode,true);
+  const poses=course(scene).poses;
   const step=surfaces(cfg,true,edge),samples=[];
-  for(const {p,f} of ticks){
+  for(const [i,{p,f}] of ticks.entries()){
     if(!f)continue;
     const candidates=step(p,f);
     if(!candidates.length)continue;
-    const ahead={...p,t:p.t+1.8,s:p.s+cfg.speed*1.8};
-    const ids=new Set(collide(cfg,boxes,p,ahead).map(c=>c.id));
+    const truth=poses[i];
+    const ahead={...truth,t:truth.t+1.8,s:truth.s+cfg.speed*1.8};
+    const ids=new Set(collide(cfg,boxes,truth,ahead).map(c=>c.id));
     for(const c of candidates){
       const ttc=(c.s-p.s-c.reach)/cfg.speed;
       if(ttc<.09||ttc>1.35)continue;
-      const label=Number(ids.has(supported(c,boxes)));
+      // Only supervision, never the input: re-register the already extracted
+      // local surface centre at its capture time, as in the held-out judge.
+      const [dx,dy]=origins?origins.get(c.t):[0,0];
+      const label=Number(ids.has(supported({x:c.x+dx,y:c.y+dy,s:c.s},boxes)));
       if(!c.inputs.every(Number.isFinite)||c.inputs.length!==fields.length+extras.length)
         throw Error('Bad feature row');
       // One positive training example per supported surface, per capture.
@@ -63,12 +72,14 @@ if(!isMainThread&&import.meta.main){
   });
 }else if(import.meta.main){
   const [root,n='8',tag='features']=process.argv.slice(2);
-  const options={edge:process.argv.includes('--edge'),balance:process.argv.includes('--balance')};
+  const options={edge:process.argv.includes('--edge'),balance:process.argv.includes('--balance'),
+    masked:process.argv.includes('--masked')};
   const {fields,extras}=schema(options.edge);
   const dir=join(root,'records','fit'),{manifest,run}=open(dir);
   if(manifest.meta.stage!=='fit')throw Error('Not the training split');
   await execute({url:import.meta.url,dir:join(root,tag),jobs:+n,count:run.count,
     payload:{dir,options},files:['extract','surfaces','edge','stream','optical','../course',
-      '../../model','../../contact'],
+      'evaluate','peaks','body-imu','imu','condition','acquisition','assist','panel','shift',
+      'blind-body','../../model','../../contact'],
     meta:{source:run.digest,fields,extras,options}});
 }
