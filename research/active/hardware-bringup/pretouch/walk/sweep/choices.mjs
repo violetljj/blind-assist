@@ -29,3 +29,18 @@ export function panel(view,controls=false){
 export const attitudes=['fixed','start','imu','attitude','oracle','panel','drift','fused','skew'];
 export const limited=['imu','imu/noLean','imu/rigid','imu/straight','fixed/straight',
   'imu:near60/straight','fused:near60/straight','fused:near60','fused:both60'];
+
+// The normal operating point is the whole-zone interior gate (C). If slow,
+// P is re-enabled after two clocks. No alert retiming, no state past 150 ms.
+export const anchorViews=['body/straight@33+sync','bodyPanel/straight@33+sync',
+  'bodyGuard/straight@33+sync','bodySkew/straight@33+sync','body:near60/straight@33+sync',
+  'bodyPanel:near60/straight@33+sync','bodyGuard:near60/straight@33+sync'];
+
+export function activePanel(view){
+  const live={branch:'fifo',lag:0};
+  return {view,base:['p1'],branches:[
+    {name:'geometry',group:'full',config:{R:RULE}},
+    {name:'db',group:'recheck',sha:expected.db,config:{liveD:live}},
+    {name:'qb',group:'recheck',sha:expected.qb,config:{liveQ:live}}
+  ]};
+}

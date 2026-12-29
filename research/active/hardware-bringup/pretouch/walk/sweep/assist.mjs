@@ -5,13 +5,14 @@ import {course,replay} from './stream.mjs';
 import {inertialTrack,sampleIMU} from './imu.mjs';
 import {shift} from './shift.mjs';
 import {disturbed} from './body-imu.mjs';
+import {mountInputs} from './acquisition.mjs';
 const contaminated=new WeakMap();
 
 const cache=new WeakMap();
 const fixtures=new Map();
 function bias(record,skew){
   const {kind,wearSeed,offset}=record.unit;
-  const key=[kind,wearSeed,offset,skew].join('/');
+  const key=[kind,wearSeed,offset,skew,record.profile?.head?.pitch].join('/');
   if(!fixtures.has(key)){
     const {actual,imu}=record.frames[0];
     if(actual.t!==0)throw Error('Panel requires pre-walk rest');
@@ -25,10 +26,10 @@ function bias(record,skew){
 
 function motionSamples(record){
   if(!cache.has(record.frames)){
-    const {kind,wearSeed,offset}=record.unit;
+    const {wearSeed}=record.unit;
     // Recreate the same measurement stream, without saving any truth fields
     // in the online estimate. Require bit equality on the original angles.
-    const sense=sampleIMU(inertialTrack(kind,wearSeed,offset).ideal,wearSeed);
+    const sense=sampleIMU(inertialTrack(...mountInputs(record.unit,record.profile)).ideal,wearSeed);
     const read=shift(sense);
     const series=record.frames.map(({raw,imu})=>{
       const z=read(raw.t);
@@ -53,6 +54,7 @@ export function assisted(scene,record,mode,quality=false){
   const fixture=!['drift','body','bodyOpen'].includes(mode);
   const fix=fixture&&record.frames.length?bias(record,mode==='skew'||mode==='bodySkew'):null;
   const {poses,calibration}=course(scene);
+  const head=record.profile?.head;
   const frames=record.frames.map((frame,i)=>{
     const {pitch,roll,yaw}=stream?stream[i]:frame.imu;
     const imu={pitch,roll,yaw};
@@ -66,7 +68,8 @@ export function assisted(scene,record,mode,quality=false){
       // saturate each component into a new, apparently credible correction.
       const guarded=affected&&mode!=='bodyShift';
       if(!guarded||Math.hypot(dx,dy,ds)<=3.5)
-        Object.assign(imu,{x:p.x+dx,y:calibration.height-p.duck-41+dy,s:p.s+16+ds});
+        Object.assign(imu,{x:p.x+(head?p.lean:0)+dx,
+          y:calibration.height-p.duck-(head?10:41)+dy,s:p.s+16+ds});
     }
     return {...frame,imu};
   });

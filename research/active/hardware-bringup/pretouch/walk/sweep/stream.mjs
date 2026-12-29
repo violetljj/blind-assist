@@ -4,7 +4,7 @@ import {prepare} from '../engine.mjs';
 import {logPath} from '../run.mjs';
 import {createOptical,project} from './optical.mjs';
 import {motion} from './imu.mjs';
-import {slotLag} from './acquisition.mjs';
+import {slotLag,mountInputs} from './acquisition.mjs';
 
 const EPS=1e-8;
 const cache=new WeakMap();
@@ -27,7 +27,8 @@ export function course(scene){
 }
 
 function mount(c,p){
-  return {t:p.t,x:p.x,y:c.height-p.duck-41,s:p.s+16};
+  const head=c.head||c.mount==='forehead';
+  return {t:p.t,x:head?p.x+p.lean:p.x,y:c.height-p.duck-(head?10:41),s:p.s+16};
 }
 function truth(c,p,wear){
   const {dx,dy,ds,pitch,roll,yaw}=wear.at(p.t),base=mount(c,p);
@@ -42,34 +43,34 @@ function samples(c,poses,i,wear,cam){
     while(poses[j-1].t>t)j--;
     const a=poses[j-1],b=poses[j],u=(t-a.t)/(b.t-a.t);
     const at=name=>a[name]+u*(b[name]-a[name]);
-    return truth(c,{t,x:at('x'),s:at('s'),duck:at('duck')},wear);
+    return truth(c,{t,x:at('x'),s:at('s'),duck:at('duck'),lean:at('lean')},wear);
   });
   return c.slots?[0,1,2,3].flatMap(j=>atEnd(cam.t-slotLag(j,c.exposure))):atEnd(cam.t);
 }
 
 export function capture(scene,u,dual=false,profile){
   const {cfg,poses,boxes}=course(scene);
-  const {seed,ambient,rho,kind,offset,wearSeed}=u;
+  const {seed,ambient,rho}=u;
   const objects=boxes.map(o=>o.id==='target'&&rho!=null?{...o,rho}:o);
   const optics={...cfg,...profile,ambient,seed,quality:true,dual};
   if(optics.slots&&4*optics.exposure+3>=1000/15)throw Error('Overlapping exposure slots');
   const sensor=createOptical(optics,objects);
-  const wear=motion(kind,wearSeed,offset);
+  const wear=motion(...mountInputs(u,profile));
   const frames=[];
   for(let i=0;i<poses.length;i+=4){
     const p=poses[i];
     if(!profile&&p.t+cfg.delay/1000>poses.at(-1).t+EPS)break;
-    const actual=truth(cfg,p,wear);
+    const actual=truth(optics,p,wear);
     const raw=sensor(actual,i/4,samples(optics,poses,i,wear,actual));
     frames.push({raw,actual,imu:wear.read(p.t)});
   }
   return profile?{unit:u,frames,profile}:{unit:u,frames};
 }
 
-function extrinsics(mode,where,measured,initial){
+function extrinsics(mode,where,measured,initial,pitch){
   const {actual,imu}=measured;
   switch(mode){
-    case 'fixed': return {...where,pitch:6,roll:0,yaw:0};
+    case 'fixed': return {...where,pitch,roll:0,yaw:0};
     case 'start': return {...where,...initial};
     case 'imu': return {...where,...imu};
     case 'attitude': return {...where,pitch:actual.pitch,roll:actual.roll,yaw:actual.yaw};
@@ -84,7 +85,9 @@ export function replay(scene,record,mode,quality=false){
   const {poses,calibration:original,hit,stop,boxes}=course(scene);
   const {frames,unit}=record;
   const delay=record.delay??record.profile?.delay??original.delay;
-  const calibration=delay===original.delay?original:Object.freeze({...original,delay});
+  const head=record.profile?.head;
+  const calibration=head?Object.freeze({...original,delay,mount:'forehead',pitch:head.pitch}):
+    delay===original.delay?original:Object.freeze({...original,delay});
   const ticks=[];
   let i=0;
   for(const p of poses){
@@ -92,7 +95,7 @@ export function replay(scene,record,mode,quality=false){
     if(i<frames.length&&frames[i].raw.t+calibration.delay/1000<=p.t+EPS){
       const where=mount(calibration,poses[4*i]);
       if(where.t!==frames[i].raw.t)throw Error('Recording / pose mismatch');
-      const lens=extrinsics(mode,where,frames[i],frames[0].imu);
+      const lens=extrinsics(mode,where,frames[i],frames[0].imu,calibration.pitch);
       const {t,views,points}=project(frames[i].raw,lens);
       const v=views[0];
       v.depth=Object.freeze(Array.from(v.depth));

@@ -35,7 +35,7 @@ const WAVES=[
   [1.2,1,.15,2], [.85,2,.1,4], [.38,2,.12,1]
 ];
 
-export function inertialTrack(kind,seed,offset=0){
+export function inertialTrack(kind,seed,offset=0,glance=0){
   if(!['static','walk','rough'].includes(kind))throw RangeError('Unknown IMU motion');
   if(!Number.isInteger(seed)||!Number.isFinite(offset))throw RangeError('Bad IMU configuration');
   const random=uniform(seed^0x58d5322b);
@@ -50,7 +50,15 @@ export function inertialTrack(kind,seed,offset=0){
   function state(t,derivatives){
     if(!Number.isFinite(t))throw RangeError('Expected finite time');
     const q=[6+offset,roll0,yaw0,0,0,0,0,0,0,0,0,0];
-    if(!scale||t<=0)return q;
+    if(t<=0)return q;
+    if(glance){
+      // Smooth yaw excursion, independent of lean. Start in the calibrated
+      // direction, turn between .4 and 1.0 s and return between 1.6 and 2.2.
+      const u=Math.min(1,Math.max(0,Math.min(t-.4,2.2-t)/.6));
+      q[2]+=glance*u*u*(3-2*u);
+      if(derivatives)q[8]+=glance*6*u*(1-u)/.6*(t<1.3?1:-1);
+    }
+    if(!scale)return q;
     const u=Math.min(t/.8,1),v=1-u;
     const h=u**3*(10-15*u+6*u*u),dh=30*u*u*v*v/.8,ddh=60*u*v*(1-2*u)/.64;
     for(let i=0;i<6;i++){
@@ -59,7 +67,7 @@ export function inertialTrack(kind,seed,offset=0){
       q[i]+=h*(x+y);
       if(!derivatives)continue;
       const rate=w[1]*w[0]*Math.cos(a)+w[4]*w[3]*Math.cos(b);
-      q[i+6]=i<3 ? h*rate+dh*(x+y)
+      q[i+6]+=i<3 ? h*rate+dh*(x+y)
         : ddh*(x+y)+2*dh*rate-h*(w[1]**2*x+w[4]**2*y);
     }
     return q;
@@ -149,8 +157,8 @@ export function estimator(sample){
   };
 }
 
-export function motion(kind,seed,offset=0){
-  const {at,ideal}=inertialTrack(kind,seed,offset);
+export function motion(kind,seed,offset=0,glance=0){
+  const {at,ideal}=inertialTrack(kind,seed,offset,glance);
   let filter;
   return {at,read(t){
     filter??=estimator(sensor(ideal,seed));

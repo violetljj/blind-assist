@@ -3,6 +3,7 @@
 import {course} from './stream.mjs';
 import {inertialTrack,sampleIMU} from './imu.mjs';
 import {shift} from './shift.mjs';
+import {mountInputs} from './acquisition.mjs';
 
 const RAD=Math.PI/180,G=980.665,EPS=1e-8;
 
@@ -58,9 +59,10 @@ export function bodySpecific(poses,track,width=.30){
 
 export function disturbed(scene,record){
   const {poses,cfg}=course(scene);
-  const {unit:{kind,wearSeed,offset},frames}=record;
-  const track=inertialTrack(kind,wearSeed,offset);
-  const read=shift(sampleIMU(bodySpecific(poses,track),wearSeed));
+  const {unit:{wearSeed},frames,profile}=record;
+  const track=inertialTrack(...mountInputs(record.unit,profile));
+  const base=profile?.head?poses.map(p=>({...p,x:p.x+p.lean})):poses;
+  const read=shift(sampleIMU(bodySpecific(base,track),wearSeed));
   const out=[];
   for(let i=0;i<poses.length;i+=4){
     const t=poses[i].t;

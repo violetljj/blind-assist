@@ -1,6 +1,6 @@
 // A coarse search, open development only. The physical fit and tuning
 // geometries are disjoint. Older occupancy examples are never the exam.
-import {panel,attitudes,limited,expected} from './choices.mjs';
+import {panel,attitudes,limited,expected,anchorViews,activePanel} from './choices.mjs';
 import {routes,clockRoutes} from './dispatch.mjs';
 
 function parameters(prefix){
@@ -12,6 +12,8 @@ function parameters(prefix){
 }
 const baselines=['p1','vote','lanes','none','all','one'];
 export function recipe(name,stage){
+  if(name==='anchor'&&['headzero','headmid','headlow','head','glance','field','four'].includes(stage))
+    return activePanel(anchorViews);
   if(['exam','stress','twins'].includes(stage)){
     if(name==='contest')return panel('standard',true);
     if(name==='wear')return panel(attitudes);

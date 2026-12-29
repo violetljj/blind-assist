@@ -3,6 +3,7 @@ import {join} from 'node:path';
 import {LEAD} from '../engine.mjs';
 import {basis} from './optical.mjs';
 import {inertialTrack} from './imu.mjs';
+import {mountInputs} from './acquisition.mjs';
 import {course} from './stream.mjs';
 import {open,read} from './pool.mjs';
 
@@ -24,9 +25,11 @@ function grid(sub=4){
   return grids.get(sub);
 }
 
-function camera(cfg,p,wear){
+function camera(cfg,p,wear,profile){
   const {dx,dy,ds,pitch,roll,yaw}=wear.at(p.t);
-  return {t:p.t,x:p.x+dx,y:cfg.height-p.duck-41+dy,s:p.s+16+ds,pitch,roll,yaw};
+  const head=profile.head;
+  return {t:p.t,x:p.x+(head?p.lean:0)+dx,y:cfg.height-p.duck-(head?10:41)+dy,
+    s:p.s+16+ds,pitch,roll,yaw};
 }
 
 // Match capture's midpoint quadrature using the body track and the continuous
@@ -36,15 +39,15 @@ export function exposure({cfg,poses},wear,index,profile={}){
   const span=profile.exposure??cfg.exposure;
   if(!Number.isFinite(span)||span<=0)throw Error('Invalid visibility exposure');
   function atTime(t){
-    if(t<=0)return {...camera(cfg,poses[0],wear),t};
+    if(t<=0)return {...camera(cfg,poses[0],wear,profile),t};
     let j=i;
     while(poses[j-1].t>t)j--;
     const a=poses[j-1],b=poses[j],u=(t-a.t)/(b.t-a.t);
     const at=name=>a[name]+u*(b[name]-a[name]);
-    return camera(cfg,{t,x:at('x'),s:at('s'),duck:at('duck')},wear);
+    return camera(cfg,{t,x:at('x'),s:at('s'),duck:at('duck'),lean:at('lean')},wear,profile);
   }
   if(profile.slots==null){
-    if(!i)return [camera(cfg,p,wear)];
+    if(!i)return [camera(cfg,p,wear,profile)];
     return [5,3,1].map(k=>atTime(p.t-span/1000*k/6));
   }
   const samples=[];
@@ -162,10 +165,10 @@ export function diagnose(yes,no,dual,track=course(yes.scene),profile={}){
     if(p.t>hit.t-LEAD+EPS)break;
     last=p.t;
   }
-  const trace=tracer(boxes,profile),wear=inertialTrack(u.kind,u.wearSeed,u.offset);
+  const trace=tracer(boxes,profile),wear=inertialTrack(...mountInputs(u,profile));
   let n=0,rank=0,sameDepth=true,sameSignal=true,sameExtra=true,sameExtraSignal=true;
   while(poses[n*4]&&poses[n*4].t+delay/1000<=last+EPS){
-    const p=poses[n*4],c=camera(cfg,p,wear);
+    const p=poses[n*4],c=camera(cfg,p,wear,profile);
     const x=a[n]?.raw,y=b[n]?.raw;
     if(x?.t!==p.t||y?.t!==p.t||!!x.secondary!==dual||!!y.secondary!==dual||
        cameraKeys.some(k=>a[n].actual[k]!==c[k]||b[n].actual[k]!==c[k])||

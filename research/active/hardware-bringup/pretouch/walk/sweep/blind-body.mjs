@@ -2,11 +2,12 @@
 // that stream.replay supplied at acquisition. Keep mount correction and raw ranges.
 import {project} from './optical.mjs';
 
-function rebase(f,p,height,straight){
+function rebase(f,p,height,straight,head,keepDuck){
   const points=[];
   const views=f.views.map(v=>{
-    const dy=v.y-(height-p.duck-41);
-    const view=Object.freeze({...v,x:straight?v.x-p.x:v.x,y:height-41+dy});
+    const h=height-(head?10:41),dy=v.y-(h-p.duck);
+    const x=v.x-((straight?p.x:0)+(head?p.lean:0));
+    const view=Object.freeze({...v,x,y:keepDuck?v.y:h+dy});
     // Never reuse world points with the old origin. Keep peaks.replay's order.
     for(const depth of [v.depth,v.secondary]){
       if(depth)for(const point of project({t:f.t,depth},view).points)
@@ -21,17 +22,17 @@ export function bodyEstimate(obs,variant){
   if(!['noLean','rigid','straight'].includes(variant))
     throw RangeError('Unknown body estimate '+variant);
   const straight=variant==='straight',keepDuck=variant==='noLean';
-  const calibration=Object.freeze({...obs.calibration});
+  const calibration=Object.freeze({...obs.calibration}),head=calibration.mount==='forehead';
   let sample=0;
   const ticks=obs.ticks.map(({p,f},i)=>{
     const estimate=Object.freeze({t:p.t,s:p.s,x:straight?0:p.x,lean:0,duck:keepDuck?p.duck:0});
     // Replay checks strict sample-time equality. Never look beyond delivery i
     // or use the current body translation for an older exposure.
-    if(f&&!keepDuck){
+    if(f&&(!keepDuck||head)){
       while(sample<i&&obs.ticks[sample].p.t<f.t)sample++;
       const capture=obs.ticks[sample].p;
       if(capture.t!==f.t)throw Error('Body estimate: missing acquisition pose');
-      f=rebase(f,capture,calibration.height,straight);
+      f=rebase(f,capture,calibration.height,straight,head,keepDuck);
     }
     return {p:estimate,f};
   });
@@ -39,7 +40,8 @@ export function bodyEstimate(obs,variant){
   // offline judge translates this *already published* support back to the
   // box frame, using its exposure timestamp, never the alert timestamp.
   const origins=new Map();
-  for(const {p} of obs.ticks)origins.set(p.t,[straight?p.x:0,keepDuck?0:-p.duck]);
+  for(const {p} of obs.ticks)
+    origins.set(p.t,[(straight?p.x:0)+(head?p.lean:0),keepDuck?0:-p.duck]);
   return {...obs,unit:{...obs.unit},calibration,ticks,origins};
 }
 

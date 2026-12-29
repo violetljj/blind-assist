@@ -8,7 +8,9 @@ import {sourceFor,profiles} from './acquisition.mjs';
 if(isMainThread){
   const [root,stage,n='8']=process.argv.slice(2);
   const source=sourceFor(stage),profile=profiles[stage];
-  const design=await build(source),{scenes,units}=design;
+  const plan=await build(source),length=profile?.pairs*2;
+  const design=length?{scenes:plan.scenes.slice(0,length),units:plan.units.filter(u=>u.id<length)}:plan;
+  const {scenes,units}=design;
   const dual=!!profile||['twins','exam','stress'].includes(stage);
   const dir=join(root,'records',stage),size=48;
   const files=['record','acquisition','cases','stream','optical','imu','../engine','../run','../course',
