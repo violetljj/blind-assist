@@ -13,8 +13,8 @@ export const settings={
 export function optics(key){
   const [channel,mode,flag,...rest]=key.split('.');
   if(!Object.hasOwn(channels,channel)||!Object.hasOwn(settings,mode)||
-     flag!==undefined&&flag!=='weak'||rest.length)throw Error('Unknown acquisition key '+key);
-  return {...settings[mode],gain:channels[channel],...(flag?{weak:true}:{})};
+     flag!==undefined&&!['weak','tile'].includes(flag)||rest.length)throw Error('Unknown acquisition key '+key);
+  return {...settings[mode],gain:channels[channel],...(flag?{weak:flag==='tile'?'tile':true}:{})};
 }
 export const groups={all:['rod','mix','edge','quiet'],rod:['rod'],head:['mix','edge'],
   common:['rod','mix','quiet'],guard:['rod','quiet']};

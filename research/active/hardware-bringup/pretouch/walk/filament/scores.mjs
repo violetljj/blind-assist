@@ -8,6 +8,8 @@ import {gait} from './gait.mjs';
 import {neckTrace} from './neck.mjs';
 import {marker,replayMarkers} from './marker.mjs';
 import {images} from './marker-camera.mjs';
+import {stripe,variants} from './stripe.mjs';
+import {validate} from './shoot.mjs';
 const EPS=1e-8;
 export function loadModel(where){
   const db=json(join(where,'models/db.json'));
@@ -62,6 +64,13 @@ export function protocol(tag,opt){
       set.push({key:channel,channel,methods:['D','thin']});
     }
     if(opt.weak)set.push({key:'bus',channel:'window',delay:83,methods:['D','thin']});
+  }else if(tag==='tile'||tag==='combine'){
+    if(opt.weak!=='tile')throw Error('No cropped signal recorded');
+    for(const channel of ['near','window',...(tag==='tile'?variants:['sweep'])]){
+      set.push({key:channel,channel,methods:['D','thin'],offsets:
+        tag==='combine'&&channel==='sweep'?'join':null});
+    }
+    set.push({key:'slow',channel:'sweep',delay:83,methods:['D']});
   }else if(tag==='heads'||tag==='join'){
     if(opt.mount==='forehead'||opt.mount==='rigid')throw Error('Expected chest position');
     main.offsets=tag;
@@ -73,6 +82,10 @@ export function one(entry,idx,ctx,trace=null){
   const scene=entry.scenes[idx],record=entry.records[idx],u=entry.unit;
   const {opt,model,design}=ctx;
   const row={...trim(entry),positive:scene.positive,hit:null,stop:0,views:{}};
+  if(design.some(r=>variants.includes(r.channel))){
+    const update=stripe(validate(opt));
+    for(const {raw} of record.frames)raw.focus=update(raw);
+  }
   let cues;
   for(const {key,channel,delay=33,methods,offsets:scope} of design){
     const obs=playback(scene,record,opt,{channel,delay,signal:methods.includes('ratio')});
@@ -98,7 +111,7 @@ export function inspect(entry,ctx){
   return trial;
 }
 
-export const files=['scores','flow','judge','shoot','weak','gait','neck','neck-rig','marker',
+export const files=['scores','flow','judge','shoot','weak','gait','neck','neck-rig','marker','stripe','crop',
   'marker-camera','thin','thin-signal'].map(n=>'../filament/'+n).concat([
     'stream','acquisition','choices','online','relay','blind-body','body-imu','hints',
     'imu','travel','condition','optical','wearable','ribbon','lanes','edge','surfaces','trees',

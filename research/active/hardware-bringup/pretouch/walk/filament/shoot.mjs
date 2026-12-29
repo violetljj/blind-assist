@@ -9,6 +9,7 @@ import {tracer} from '../sweep/visibility.mjs';
 import {forehead} from './neck-rig.mjs';
 import {gait} from './gait.mjs';
 import {createWeak,mergeWeak} from './weak.mjs';
+import {extraChannel} from './crop.mjs';
 
 const deg=180/Math.PI;
 const world=(m,q)=>q.map((_,j)=>q[0]*m[0][j]+q[1]*m[1][j]+q[2]*m[2][j]);
@@ -28,7 +29,7 @@ export function validate(opt={}){
   const {hz=15,pitch=6,mount='chest',gain=1,exposure=12,sub=12,weak=false}=opt;
   if(Object.keys(opt).some(k=>!['hz','pitch','mount','gain','exposure','sub','weak'].includes(k))||
     ![6,10,12,15].includes(hz)||![8,12,16].includes(sub)||!['chest','forehead','rigid'].includes(mount)||
-    !Number.isFinite(pitch)||Math.abs(pitch)>24||typeof weak!=='boolean'||!(gain>0&&gain<=1)||
+    !Number.isFinite(pitch)||Math.abs(pitch)>24||![true,false,'tile'].includes(weak)||!(gain>0&&gain<=1)||
     !Number.isInteger(exposure)||exposure<2||4*exposure+3>=1000/hz)throw Error('Bad optical profile');
   return {hz,pitch,mount,gain,exposure,sub,weak,slots:profiles.field.slots};
 }
@@ -73,7 +74,7 @@ export function shoot(scene,u,opt={}){
   const track=course(scene),{cfg,boxes,poses}=track;
   const {exposure,hz,gain,weak}=profile;
   const config={...cfg,...profile,power:cfg.power*gain,seed:u.seed,ambient:u.ambient,dual:true,quality:true};
-  const sense=(weak?createWeak:createOptical)(config,boxes);
+  const sense=(weak==='tile'?extraChannel:weak?createWeak:createOptical)(config,boxes);
   const {at,measure}=rig(track,u,profile);
   const trace=scene.positive&&scene.group==='rod'?tracer(boxes,profile):null;
   const times={},frames=[];

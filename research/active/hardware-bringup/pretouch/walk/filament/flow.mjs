@@ -13,6 +13,10 @@ export const crop=['low','line','track','window'];
 export function chooseDepth(raw,channel){
   if(channel==='main')return raw;
   if(crop.includes(channel))return mergeWeak(raw,channel);
+  if(raw.focus&&Object.hasOwn(raw.focus,channel)){
+    // Keep the original firmware output separate from the inserted estimates.
+    return mergeWeak({...raw,weak:{window:raw.focus[channel]}},'window');
+  }
   if(channel==='mask')return {...raw,depth:raw.depth.map((d,z)=>z<48?d:0),
     signal:raw.signal?.map((d,z)=>z<48?d:0)};
   if(channel!=='near')throw Error('Unsupported optical view');

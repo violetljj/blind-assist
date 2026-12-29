@@ -6,7 +6,7 @@ import {identify} from './profiles.mjs';
 import {shoot} from './shoot.mjs';
 
 export const size=16;
-const local=['capture','profiles','cases','shoot','gait','neck-rig','weak'];
+const local=['capture','profiles','cases','shoot','gait','neck-rig','weak','crop'];
 export const files=[...local.map(n=>'../filament/'+n),'imu','optical','stream','body-imu','visibility',
   'acquisition','random','../engine','../run','../course','../../model','../../contact'];
 
