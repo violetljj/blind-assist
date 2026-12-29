@@ -164,14 +164,44 @@ function illuminate(hist,camera,i,dx,dy,ds,group,budget){
   return true;
 }
 
+// Find the strongest distinct lobe on either side of the dominant one. The
+// valley, separation and non-overlapping centroid windows reject pulse wings.
+function secondPeak(hist,bg,peak,z,{profile,secondary,secondarySignal}){
+  let best=0;
+  for(let step=-1;step<=1;step+=2){
+    let valley=Infinity;
+    for(let i=peak+step;i>0&&i<BINS-1;i+=step){
+      const top=profile[i]-9*bg;
+      valley=Math.min(valley,top);
+      if(Math.abs(i-peak)<8||top<=best||valley>.60*top||
+        profile[i]<=profile[i-1]||profile[i]<profile[i+1])continue;
+      const l=Math.max(i-4,step>0?peak+5:0);
+      const h=Math.min(i+4,step<0?peak-5:BINS-1);
+      let total=0,mass=0,moment=0;
+      for(let j=l;j<=h;j++){
+        const w=Math.max(0,hist[j]-bg);
+        total+=hist[j];mass+=w;moment+=w*(j+.5);
+      }
+      const signal=total-bg*(h-l+1);
+      if(signal/Math.sqrt(Math.max(1,total))<5.5)continue;
+      const d=moment/mass*CM_PER_BIN;
+      if(d<NEAR||d>FAR)continue;
+      best=top;
+      secondary[z]=d*axial[z];
+      secondarySignal[z]=signal;
+    }
+  }
+}
+
 // Estimator only accesses binned counts and a calibrated background estimate.
 // Maximise a smoothed histogram, then take the local background-subtracted
-// centroid. A mixed zone reports the dominant lobe, not the nearest surface.
-function estimate(hist,ambient,diagnostic,signals,z){
+// centroid. Primary output remains the dominant lobe, not the nearest surface.
+function estimate(hist,ambient,diagnostic,signals,z,dual){
   let peak=0,best=-Infinity;
   for(let i=0;i<BINS;i++){
     const v=hist[i]*3+2*((i?hist[i-1]:0)+(i<BINS-1?hist[i+1]:0))+
       (i>=2?hist[i-2]:0)+(i<BINS-2?hist[i+2]:0);
+    if(dual)dual.profile[i]=v;
     if(v>best){best=v;peak=i}
   }
   let mass=0,moment=0,total=0;
@@ -185,6 +215,7 @@ function estimate(hist,ambient,diagnostic,signals,z){
   const range=mass>0?moment/mass*CM_PER_BIN:0;
   const status=snr<DETECTION?'weak':range<NEAR||range>FAR?'outside':'ok';
   const ok=status==='ok';
+  if(dual&&snr>=DETECTION)secondPeak(hist,ambient,peak,z,dual);
   if(ok&&signals)signals[z]=signal;
   if(!diagnostic)return ok?range:0;
   return {hist:hist.slice(),binNs:BIN,peak,range:ok?range:0,snr,signal,ambient,status,
@@ -192,13 +223,23 @@ function estimate(hist,ambient,diagnostic,signals,z){
 }
 
 // Cache only measured depth and net count of dark-only zones, never a scene,
-// pose or diagnostic histogram. 384 × 128 float32s = 192 KiB plus map overhead.
+// pose or histogram. 384 slots (dual costs two) = 192 KiB plus map overhead.
 const darkFrames=new Map();
-function darkDepth(bg,opportunities,seed){
-  const key=[bg,opportunities,seed].join(':');
+let slotsUsed=0;
+function extraReturns(){
+  return {secondary:new Float32Array(ZONES),secondarySignal:new Float32Array(ZONES)};
+}
+function darkDepth(bg,opportunities,seed,dual){
+  const key=[bg,opportunities,seed,dual].join(':');
   if(darkFrames.has(key))return darkFrames.get(key);
   const slots={depth:new Float32Array(ZONES).fill(-1),signal:new Float32Array(ZONES)};
-  if(darkFrames.size===384)darkFrames.delete(darkFrames.keys().next().value);
+  if(dual)Object.assign(slots,extraReturns());
+  slotsUsed+=dual?2:1;
+  while(slotsUsed>384){
+    const first=darkFrames.keys().next().value;
+    slotsUsed-=darkFrames.get(first).secondary?2:1;
+    darkFrames.delete(first);
+  }
   darkFrames.set(key,slots);
   return slots;
 }
@@ -216,6 +257,7 @@ export function createOptical(cfg,objects){
   const {res=8,fov=45,exposure=15,ambient=backgroundAt15ms,power=100,
     noise=false,keepZones=false,seed=0}=cfg;
   const quality=cfg.quality===true;
+  const profile=cfg.dual===true?new Float64Array(BINS):null;
   if(res!==8||fov!==45)throw RangeError('only 8×8, 45° is supported');
   const bg=(ambient+DARK)*exposure/15;
   const photons=.002*(power/100)*(exposure*.001)*940e-9/(H*C);
@@ -254,7 +296,8 @@ export function createOptical(cfg,objects){
       }
     }
     const frameSeed=seed^Math.imul(index+1,0x7feb352d);
-    const dark=keepZones?null:darkDepth(bg,opportunities,noise?frameSeed:'mean');
+    const dual=profile?{profile,...extraReturns()}:null;
+    const dark=keepZones?null:darkDepth(bg,opportunities,noise?frameSeed:'mean',!!dual);
     const depth=new Float32Array(ZONES);
     const signal=quality?new Float32Array(ZONES):null;
     const zones=keepZones?[]:null;
@@ -263,20 +306,32 @@ export function createOptical(cfg,objects){
       if(empty&&dark.depth[z]>=0){
         depth[z]=dark.depth[z];
         if(signal)signal[z]=dark.signal[z];
+        if(dual){
+          dual.secondary[z]=dark.secondary[z];
+          dual.secondarySignal[z]=dark.secondarySignal[z];
+        }
         continue;
       }
       const hist=groups[z].hist;
       detect(hist,bg,pBg,opportunities,noise,frameSeed^Math.imul(z+1,0x846ca68b));
-      const value=estimate(hist,bg,keepZones,empty?dark.signal:signal,z);
+      const value=estimate(hist,bg,keepZones,empty?dark.signal:signal,z,dual);
       if(keepZones)zones.push(value);
       depth[z]=(keepZones?value.range:value)*axial[z];
       if(empty){
         dark.depth[z]=depth[z];
         if(signal)signal[z]=dark.signal[z];
+        if(dual){
+          dark.secondary[z]=dual.secondary[z];
+          dark.secondarySignal[z]=dual.secondarySignal[z];
+        }
       }
     }
     const raw={t:camera.t,depth};
     if(signal)raw.signal=signal;
+    if(dual){
+      raw.secondary=dual.secondary;
+      raw.secondarySignal=dual.secondarySignal;
+    }
     if(zones)raw.zones=zones;
     return raw;
   };

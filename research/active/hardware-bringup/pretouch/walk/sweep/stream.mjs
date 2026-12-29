@@ -45,11 +45,11 @@ function samples(c,poses,i,wear,cam){
   });
 }
 
-export function capture(scene,u){
+export function capture(scene,u,dual=false){
   const {cfg,poses,boxes}=course(scene);
   const {seed,ambient,rho,kind,offset,wearSeed}=u;
   const objects=boxes.map(o=>o.id==='target'&&rho!=null?{...o,rho}:o);
-  const sensor=createOptical({...cfg,ambient,seed,quality:true},objects);
+  const sensor=createOptical({...cfg,ambient,seed,quality:true,dual},objects);
   const wear=motion(kind,wearSeed,offset);
   const frames=[];
   for(let i=0;i<poses.length;i+=4){
@@ -64,12 +64,11 @@ export function capture(scene,u){
 
 function extrinsics(mode,where,measured,initial){
   const {actual,imu}=measured;
-  const {pitch,roll,yaw}=actual;
   switch(mode){
     case 'fixed': return {...where,pitch:6,roll:0,yaw:0};
     case 'start': return {...where,...initial};
     case 'imu': return {...where,...imu};
-    case 'attitude': return {...where,pitch,roll,yaw};
+    case 'attitude': return {...where,pitch:actual.pitch,roll:actual.roll,yaw:actual.yaw};
     case 'oracle': return actual;
     default: throw Error('Bad projection mode '+mode);
   }

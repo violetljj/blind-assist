@@ -13,6 +13,7 @@ function generator(seed){
 
 const scenesForRandom={fit:[4800,9701301],lab:[640,7108403],stress:[1536,8147309]};
 export async function build(stage){
+  if(stage==='twins')return build('lab');
   const scenes=[],units=[];
   const add=(pair,cfg)=>{
     for(const id of [2*pair,2*pair+1])units.push({id,...cfg});
