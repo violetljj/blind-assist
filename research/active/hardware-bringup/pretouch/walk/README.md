@@ -1,5 +1,7 @@
 # 预触 2 · 无界面悬空障碍实验引擎
 
+[单胸 8×8 空间占据：与纯点强对照、开口、遮挡和安装误差](occupancy/RESULTS.md) · [单条路径对比](occupancy/probe.mjs)
+
 [分区、走动估边和错角双机：47,616 次回放](triad/RESULTS.md) · [对照设计](triad/PLAN.md) · [单例重放](triad/replay.mjs)
 
 [单胸前、双胸前与双肩的 15 万趟实验](mounts/RESULTS.md) · [配对设计和复跑入口](mounts/PLAN.md)
