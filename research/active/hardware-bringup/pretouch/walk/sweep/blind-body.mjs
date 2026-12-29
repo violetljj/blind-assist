@@ -5,7 +5,10 @@ import {project} from './optical.mjs';
 function rebase(f,p,height,straight,head,keepDuck){
   const points=[];
   const views=f.views.map(v=>{
-    const h=height-(head?10:41),dy=v.y-(h-p.duck);
+    // Match the exact order used to create the mount in stream/assist.
+    // (height - duck) - offset and (height - offset) - duck can differ by
+    // an ulp. A hidden duck must leave no trace in uncorrected local y.
+    const offset=head?10:41,h=height-offset,dy=v.y-(height-p.duck-offset);
     const x=v.x-((straight?p.x:0)+(head?p.lean:0));
     const view=Object.freeze({...v,x,y:keepDuck?v.y:h+dy});
     // Never reuse world points with the old origin. Keep peaks.replay's order.

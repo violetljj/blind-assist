@@ -4,12 +4,15 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 import {isDeepStrictEqual} from 'node:util';
+import {agreement,deltaCounts} from './precision.mjs';
+import {recipe} from './recipe.mjs';
 import {block,open,hash,decode} from './pool.mjs';
 import {capture,course} from './stream.mjs';
 import {compare,replay,operatingModes} from './evaluate.mjs';
 import {context} from './run.mjs';
 import {wearable,primary} from './choices.mjs';
 import {profiles} from './acquisition.mjs';
+import {counterfactual,identical} from './invisible.mjs';
 
 function check(ok,message){
   if(!ok)throw Error(message);
@@ -83,9 +86,10 @@ function inspect(item,ctx,options,stored){
   const actual=compare(item,mode,ctx,trace?(name,v)=>{
     if(name===trace)events.push(v);
   }:null);
+  const peakDrift=deltaCounts();
   if(stored){
     const saved=stored.filter(v=>v.mode===mode);
-    check(isDeepStrictEqual(actual,saved),'Replay no longer matches stored scores');
+    check(agreement(actual,saved,peakDrift),'Replay no longer matches stored scores');
   }
   const methods={};
   for(const row of actual){
@@ -93,6 +97,7 @@ function inspect(item,ctx,options,stored){
     methods[name]={outcome,first,firstId,related,lead,held,bursts,part,peak,seconds};
   }
   const summary={mode,stop,hit,delivered:actual[0].frames,valid:actual[0].valid,methods};
+  if(stored)summary.peakDrift=peakDrift;
   if(trace)summary.trace={name:trace,ticks:events};
   if(frames){
     // Export exactly the delivered inputs, not ground-truth frame poses.
@@ -109,12 +114,14 @@ export function createProbe(root){
     const common=['mode','trace','frames'];
     check([undefined,true,false,'signal'].includes(options.frames),'Bad frames option');
     if(stage===undefined){
-      keys(options,[...common,'spec','mount','kind','offset','wearSeed']);
+      keys(options,[...common,'spec','mount','kind','offset','wearSeed','arm']);
+      check(options.arm===undefined||typeof options.arm==='boolean','Bad arm option');
       check(options.spec,'Missing spec');
       const item=fresh(options),head=!!item.record.profile.head;
-      const key=head?'head':'chest';
+      check(!head||!options.arm,'Chest-only arm comparison');
+      const key=head?'head':options.arm?'arm':'chest';
       if(!cached.has(key)){
-        const design=wearable([primary],head);
+        const design=options.arm?recipe('arm','field'):wearable([primary],head);
         if(!root)design.branches=design.branches.slice(0,1);
         cached.set(key,context(root,design));
       }
@@ -126,7 +133,7 @@ export function createProbe(root){
       keys(options.find,['mode','kind','family','yes','no','limit','after']);
       return find(dataset,options.find);
     }
-    keys(options,[...common,'stage','tag','pair']);
+    keys(options,[...common,'stage','tag','pair','counterfactual']);
     check(Number.isInteger(pair)&&pair>=0&&pair*2<raw.trials,'Invalid pair number');
     const i=Math.floor(pair*2/raw.size),j=pair*2%raw.size;
     const inputs=raw.get(i),targets=scores.get(i),ctx=context(root,scores.design);
@@ -137,6 +144,12 @@ export function createProbe(root){
       const item=inputs[j+k];
       check(item.scene.positive===(k===0),'Bad pair');
       report[key]={spec:item.scene.spec,...inspect(item,ctx,options,targets[j+k])};
+    }
+    if(options.counterfactual){
+      check(['field','head'].includes(stage)&&report.yes.mode===primary,'Use the primary wearable view');
+      const alt=counterfactual(inputs[j].scene,stage==='head');
+      report.alternate=alt?{originalCm:alt.original,modifiedCm:alt.offset,
+        sameTicks:identical(inputs[j],alt),noContactThrough:alt.end}:null;
     }
     return report;
   };

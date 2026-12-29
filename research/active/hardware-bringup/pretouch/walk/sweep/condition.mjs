@@ -19,7 +19,7 @@ function atTime(a,b,lag,dt){
   for(const k of keys)c[k]=b[k]+u*(a[k]-b[k]);
   return Object.freeze(c);
 }
-function deskew(frame,previous,profile,method,view){
+export function deskew(frame,previous,profile,method,view){
   const {slots,exposure}=profile;
   const n=slots&&method==='sync'?4:1;
   const origins=Array.from({length:n},(_,k)=>{
