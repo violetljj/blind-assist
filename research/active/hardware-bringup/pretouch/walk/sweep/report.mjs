@@ -8,7 +8,14 @@ const view=(base,i)=>({base,before:primary,after:deployViews[i]});
 const acquisition=(stage,tag='deploy')=>({stage,tag});
 const field=acquisition('field'),head=acquisition('head');
 const common=['R','liveD','liveQ','regionalQ'].map(m=>method('p1',m));
+const shoulderSet=stage=>{
+  const source=acquisition(stage,'arm');
+  return [source,source,[
+    method('p1','armD'),method('liveD','armD'),method('R','armR'),
+    method('regionalQ','armQ'),method('p1','armR'),method('p1','armQ')]];
+};
 export const sets={
+  arm:shoulderSet('field'),glanceAtArm:shoulderSet('shoulder'),
   chest:[field,field,[...common,method('R','liveD'),method('liveD','regionalQ'),
     method('liveQ','regionalQ')]],
   inputs:[field,field,[...[1,2,3,4,5,6,7,8,9,10].map(i=>view('liveD',i)),

@@ -2,7 +2,7 @@
 // packets. No simulated scene, target labels, distances to boxes, future
 // motion, measurement seed or IMU truth. The two factories share no state.
 import {fastPoint,fitPoint,level} from './ribbon.mjs';
-import {gate,resolve,tracker,relay} from './relay.mjs';
+import {gate,resolve,tracker,relay,atShoulder} from './relay.mjs';
 import {enclosed} from './dispatch.mjs';
 import {DEPTH,SIGNAL,RULE} from './choices.mjs';
 
@@ -50,7 +50,8 @@ export function pointLane(cfg,params){
       const fast=step(p,f),point=fitPoint(fast,p,cfg);
       const age=p.t-Math.max(0,handed);
       const robust=gate({point},params)&&(age>2/60+EPS||enclosed(p,latest,cfg,fast));
-      const now=point&&(robust||params.wide&&!high(fast.part)||age>=.15-EPS);
+      const now=point&&(robust||params.wide&&!high(fast.part)||
+        params.shoulders&&atShoulder(fast)||age>=.15-EPS);
       const direct=now?fast:null;
       pending={direct,fast,t:p.t};
       return direct;
@@ -83,9 +84,9 @@ export function spatialLane(cfg,model,params){
 
 // Standalone low-latency version. Use the factories directly to put the
 // spatial lane on a separate worker; point processing does not require it.
-export function predictor(cfg,model=null,{regional=false,publish=null,variant='full'}={}){
-  if(!model)return relay(cfg,null,RULE,publish);
-  const params={...setting(cfg,model.quality,regional),variant};
+export function predictor(cfg,model=null,{regional=false,publish=null,variant='full',shoulders=false}={}){
+  if(!model)return relay(cfg,null,shoulders?{...RULE,shoulders}:RULE,publish);
+  const params={...setting(cfg,model.quality,regional),variant,shoulders};
   const front=pointLane(cfg,params),slow=spatialLane(cfg,model,params);
   return (p,f)=>{
     const direct=front.begin(p,f);

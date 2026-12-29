@@ -6,8 +6,11 @@ import {lanes} from './lanes.mjs';
 
 const quiet=Object.freeze({left:0,right:0,source:null,captured:null,part:null});
 
-export function gate({point},params){
+export const atShoulder=v=>v?.part==='left'||v?.part==='right';
+
+export function gate({point,fast},params){
   if(!point||params.bypass===false)return false;
+  if(params.shoulders&&atShoulder(fast))return true;
   return params.lock===true||point.d<=-(params.core??3.25)||
     point.ttc<=.42&&point.d<=-1.8;
 }

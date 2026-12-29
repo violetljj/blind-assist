@@ -13,6 +13,13 @@ function parameters(prefix){
 }
 const baselines=['p1','vote','lanes','none','all','one'];
 export function recipe(name,stage){
+  if(name==='arm'&&['four','field','shoulder'].includes(stage)){
+    return {view:[primary],base:['p1'],branches:[
+      {name:'geometry',group:'online',config:{R:{},armR:{shoulders:true}}},
+      {name:'db',group:'online',sha:expected.db,config:{liveD:{},armD:{shoulders:true}}},
+      {name:'qb',group:'online',sha:expected.qb,config:{
+        regionalQ:{regional:true},armQ:{regional:true,shoulders:true}}}]};
+  }
   if(name==='deploy'&&['field','head'].includes(stage))
     return wearable(deployViews,stage==='head');
   if(name==='travel'&&['four','headmid','field','head'].includes(stage))
