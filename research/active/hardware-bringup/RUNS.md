@@ -2,6 +2,8 @@
 
 | Date | Code version | Configuration changes | Metrics (units/denominators) | Conclusion / result link |
 | --- | --- | --- | --- | --- |
+| 2026-12-30 | 预触 2 读出 `2d31eb31`、`3d16e9fa`、`89b0e71e`，纸靶 `f0b3732a` | EXPLORE 原记录复放。6×3×32、66 ms 与同延迟主距离比。合并格、插值与标记丢失另列 | 1,152 对细暗杆及时 105→261，误报 128→148。偏头 576 对加室内像素及时 239→343，误报 148→132 | [读出与纸靶](pretouch/walk/filament/BENCH.md) · [插值保留](pretouch/walk/filament/BRIDGES.md)。未验证板上时序或实际佩戴 |
+| 2026-12-30 | 预触 2 细暗与头偏 `18d5fbf3`，首报复核 `f0b3732a` | EXPLORE 合成 155,520 趟含开发和折转。胸前 +10°、10 Hz、22 ms、33 ms。主距离加同排弱峰与头部内侧补报 | 1,152 对细暗杆及时 126→292，误报 128→151，严格首段 102→174。偏头 576 对加室内像素及时 244→364，误报 149→133 | [成对结果](pretouch/walk/filament/RESULTS.md) · [头位](pretouch/walk/filament/HEAD.md) · [复算](pretouch/walk/filament/README.md)。5 mm 圆线多方向仅 8/216。证据 `artifacts.local/work/filament-20261230/` |
 | 2026-12-30 | 预触 2 平板 `44a4a2f9` | EXPLORE 合成，复用胸前 4,608 对，启动俯仰校准，改变偏航权重，平移单独控制 | 偏摆板、受限平移，liveD 全→半偏航修正，及时 3899→3951，误报 853→829，无关联 184→173 | [校准取舍](pretouch/walk/sweep/FIXTURE.md)。正对板与水平偏摆下收益不同 |
 | 2026-12-30 | 预触 2 复算 `7db78d50` / 脉冲 `cadda8c9` | EXPLORE 合成，Node v24.24.0。两挂点纯数据流复算，另查单通道触觉指令 | 15,336 趟 46,008 条计分无报警差异。胸前 liveD 4,608 对改为限次补振，及时 3917→3903，负例激活 359.3→212.4 s | [证据与耗时](pretouch/walk/sweep/RECEIPTS.md) · [脉冲](pretouch/walk/sweep/PULSES.md)。共 80,000 趟，11,253,088 条计分，未测感知。`artifacts.local/work/sweep-20261230/` |
 | 2026-12-30 | 预触 2 肩部 `dbf1a976` / 头偏 `9db7df24` | EXPLORE 合成，复用胸前记录，另取 52 对擦肩。改变未观测的头偏 | 擦肩直通及时 45→48，误报 10→20。1,152 对首触头部的几何中 409 对可同输入改变碰撞 | [肩部取舍](pretouch/walk/sweep/SHOULDERS.md) · [相同观测](pretouch/walk/sweep/POSITION.md)。额外头偏信号仅为模拟 |

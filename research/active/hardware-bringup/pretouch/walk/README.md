@@ -1,5 +1,7 @@
 # 预触 2 · 无界面悬空障碍实验引擎
 
+[细暗杆、圆线和低成本头位定位](filament/RESULTS.md) · [台架与现有板卡](filament/BENCH.md) · [快速复算和逐帧输入](filament/README.md)
+
 [单颗 8×8 的点快通道与占据辅助、头肩分层、晃动和输出时序](sweep/RESULTS.md) · [逐帧接口和单例重放](sweep/README.md)
 
 [单胸 8×8 空间占据：与纯点强对照、开口、遮挡和安装误差](occupancy/RESULTS.md) · [单条路径对比](occupancy/probe.mjs)
