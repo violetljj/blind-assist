@@ -21,7 +21,9 @@ function rowStats(rows,k){
     if(d>=150-EPS)far++;
     if(lead>=.8-EPS&&q.held>=.2-EPS&&q.first===q.related)equal++;
   }
-  return {...v,at100:near,at150:far,firstHeld:equal,
+  // held is the longest correct run that STARTS early enough, not
+  // necessarily the first run. A first-run check needs the tick stream.
+  return {...v,at100:near,at150:far,firstAndAnyHold:equal,
     median:quantile(seconds,.5),medianCm:quantile(cm,.5)};
 }
 const grouped=(r,fn)=>Object.fromEntries(Map.groupBy(r,p=>fn(p[0])));
@@ -54,7 +56,14 @@ export function quality(pairs){
   if(!data[0])return null;
   const out={};
   for(const name of Object.keys(data[0])){
-    const r=data.map(v=>v[name]);
+    // The frozen raw records store cm and timing for the middle/bin
+    // transforms but omit their validity masks. Both transform exactly
+    // the same accepted two-dot packet stream (see marker.locate).
+    const r=data.map(v=>{
+      if(name!=='middle'&&name!=='bin')return v[name];
+      if(v.dots?.n!==v[name].n)throw Error('Missing shared camera mask');
+      return {...v[name],seen:v.dots.seen,available:v.dots.available};
+    });
     const sum=k=>r.reduce((s,v)=>s+v[k],0),n=sum('n');
     const at=r.map(v=>Math.abs(v.before));
     out[name]={ticks:n,available:sum('seen')/n,average:sum('sum')/n,above3:sum('bad')/n,
