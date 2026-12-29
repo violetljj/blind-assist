@@ -42,7 +42,12 @@ export function fitBoard(board){
   return Object.freeze({pitch:fix.pitch,yaw:fix.yaw*weight,rms:fix.rms});
 }
 
-export function receiver(options={}){
+export function receiver(options={},timingProfile=profiles.field,offsetAt=null){
+  const hz=timingProfile.hz??15;
+  if(!(hz>0&&hz<=15)||!Number.isFinite(timingProfile.exposure)||timingProfile.exposure<=0||
+     timingProfile.slots&&(timingProfile.slots.length!==64||
+       !Array.from(timingProfile.slots).every(k=>Number.isInteger(k)&&k>=0&&k<=3)||
+       4*timingProfile.exposure+3>=1000/hz))throw Error('Invalid slot timing');
   if(Object.keys(options).some(k=>!['height','mount','delay','signal','timing','board'].includes(k)))
     throw Error('Unexpected configuration field');
   const {height,mount='chest',delay=33,signal=false,timing='sync'}=options;
@@ -75,11 +80,13 @@ export function receiver(options={}){
       const yaw=alignment?packet.yaw+alignment.yaw:packet.yaw;
       const a=history.findLast(o=>o.t<=t);
       const origin=a.t===t?a.s:a.s+(t-a.t)*a.speed;
-      const raw=project(packet,{pitch,yaw,roll,s:origin+16,y:height-(head?10:41),x:0});
+      // Optional rigid offset is derived from the reported attitude alone.
+      const [x,y,z]=offsetAt?offsetAt({pitch,yaw,roll}):[0,head?-10:-41,16];
+      const raw=project(packet,{pitch,yaw,roll,s:origin+z,y:height+y,x});
       const view=raw.views[0];
       view.depth=Object.freeze(Array.from(view.depth));
       if(signal)view.signal=Object.freeze(Array.from(packet.signal));
-      const points=prior&&timing!=='end'?deskew(raw,prior,profiles.field,timing,view):
+      const points=prior&&timing!=='end'?deskew(raw,prior,timingProfile,timing,view):
         Object.freeze(raw.points.map(Object.freeze));
       f=Object.freeze({t,views:Object.freeze([Object.freeze(view)]),points});
       speed=rate(f);
@@ -88,7 +95,7 @@ export function receiver(options={}){
     }
     const p=Object.freeze({t:now,s,rate:Math.min(195,speed+10),x:0,duck:0,lean:0});
     const age=prior?now-prior.t:null;
-    const overdue=now-(prior?.t??0)-delay/1000>1/15+EPS;
+    const overdue=now-(prior?.t??0)-delay/1000>1/hz+EPS;
     const health=overdue?'gap':!prior?'starting':prior.points.length?'receiving':'empty';
     return {p,f,speed,health,age};
   }

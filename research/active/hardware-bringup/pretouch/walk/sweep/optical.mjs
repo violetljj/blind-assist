@@ -278,7 +278,8 @@ function checkOrigin({x,y,s}){
     throw RangeError('invalid optical origin');
 }
 
-export function createOptical(cfg,objects){
+export function createOptical(cfg,objects,observe=null){
+  if(observe!==null&&typeof observe!=='function')throw TypeError('Invalid histogram observer');
   const {res=8,fov=45,exposure=15,ambient=backgroundAt15ms,power=100,
     noise=false,keepZones=false,seed=0,sub=4}=cfg;
   const quality=cfg.quality===true;
@@ -336,7 +337,7 @@ export function createOptical(cfg,objects){
     }
     const frameSeed=seed^Math.imul(index+1,0x7feb352d);
     const dual=profile?{profile,...extraReturns()}:null;
-    const dark=keepZones?null:darkDepth(bg,opportunities,noise?frameSeed:'mean',!!dual);
+    const dark=keepZones||observe?null:darkDepth(bg,opportunities,noise?frameSeed:'mean',!!dual);
     const depth=new Float32Array(ZONES);
     const signal=quality?new Float32Array(ZONES):null;
     const zones=keepZones?[]:null;
@@ -372,6 +373,9 @@ export function createOptical(cfg,objects){
       raw.secondarySignal=dual.secondarySignal;
     }
     if(zones)raw.zones=zones;
+    // Optional post-detector research tap. Every channel, including pure
+    // background, has been sampled. The scratch buffer expires at return.
+    if(observe)observe(counts,bg);
     return raw;
   };
 }
