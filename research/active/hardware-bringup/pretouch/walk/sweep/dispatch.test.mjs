@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {schema} from './surfaces.mjs';
 import {relay} from './relay.mjs';
 import {DEPTH} from './choices.mjs';
-import {enclosed,scheduled} from './dispatch.mjs';
+import {enclosed,scheduled,recheck} from './dispatch.mjs';
 import {fresh} from '../occupancy/fresh.mjs';
 import {capture} from './stream.mjs';
 import {replay} from './evaluate.mjs';
@@ -43,4 +43,21 @@ test('no-lag P=A plus old gate; delayed assistant can only release already-compu
   }
   assert.ok(events.some(e=>e.stage==='point'));
   assert.ok(events.some(e=>e.stage==='occupancy'));
+});
+
+test('delivered map can cross the horizon before a delayed alert, without touching newer results',()=>{
+  const p={x:0,s:120,t:1,lean:0,duck:0};
+  const q={x:0,s:112,t:1-4/60,lean:0,duck:0};
+  const quiet={source:null,left:0,right:0};
+  const queue=Array(5);
+  const c={x:2,y:167,s:252,t:.8,part:'head',inputs:Array(42).fill(0)};
+  queue[4]={p:q,t:q.t,options:[{ttl:1.14,c,confidence:.95}],answer:quiet};
+  Object.defineProperty(queue,1,{get(){throw Error('undelivered update read')}});
+  const state={quick:{fast:{source:[0,1,2]}},p,queue,aux:{...DEPTH,bypass:false},speed:120};
+  const act=branch=>recheck(state,{branch,lag:4});
+  assert.equal(act('fifo').source,null);
+  assert.deepEqual(act('map').source,[2,167,252]);
+  assert.equal(act('auto').captured,.8);
+  assert.equal(recheck(state,{branch:'auto',lag:-1}),state.quick.fast);
+  assert.equal(recheck({...state,p:{...p,x:5}},{branch:'auto',lag:4}).source,null);
 });

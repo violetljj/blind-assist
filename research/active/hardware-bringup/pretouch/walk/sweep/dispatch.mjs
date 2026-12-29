@@ -71,8 +71,8 @@ export function pipeline(cfg,model,params){
       if(send)send(quick);
     });
     const answer=resolve(p,state,aux);
-    queue=[{t:p.t,answer},...queue.slice(0,8)];
-    return {p,quick,queue};
+    queue=[{t:p.t,p,options:state.options,answer},...queue.slice(0,8)];
+    return {p,quick,queue,aux,speed:cfg.speed};
   };
 }
 
@@ -102,5 +102,49 @@ export function routes(prefix){
     }
   }
   for(const branch of ['P','W'])config[prefix+branch+'off']={lag:-1,branch};
+  return config;
+}
+
+// Supply a delayed *map* instead of a delayed alert. Only move the decision
+// clock forward. Do not guess where the torso is going to be or read ahead.
+function refresh(state,past){
+  const {p,speed,aux}=state;
+  if(!past)return quiet;
+  const age=p.t-past.t;
+  if(age<=1e-8)return past.answer;
+  const dx=Math.abs(p.x-past.p.x),head=Math.abs(p.lean-past.p.lean);
+  if(dx+head>4||Math.abs(p.duck-past.p.duck)>3)return quiet;
+  const options=past.options.map(a=>({...a,ttl:a.ttl-(p.s-past.p.s)/speed}));
+  return resolve(p,{options},aux);
+}
+
+export function recheck(state,{lag,branch}){
+  const {p,quick,queue}=state;
+  const prior=lag<0?null:queue[lag];
+  const age=p.t-(prior?.t??0);
+  // Unlike a permanent gate, a missing output for >=150 ms degrades
+  // explicitly to the independent point lane, never to "clear".
+  if(age>=.15-1e-8)return quick.fast;
+  const late=age>2/60+1e-8;
+  if(quick.full||late&&quick.old&&branch!=='map')return quick.fast;
+  if(branch==='fifo')return prior?.answer??quiet;
+  const answer=refresh(state,prior);
+  if(answer.source||!late||branch!=='open')return answer;
+  const c=quick.point;
+  if(!c||c.ttc>.98||c.d>-.6)return quiet;
+  // A remembered, compatible near miss is not the same as an unobserved
+  // point. Only loosen the latter if the next computation will be late.
+  if(prior?.options.some(a=>Math.abs(a.c.s-c.s)<=9&&
+    Math.hypot(a.c.x-c.x,a.c.y-c.y)<=21))return quiet;
+  return quick.fast;
+}
+
+export function clockRoutes(prefix){
+  const config={};
+  for(const lag of [0,1,4,8])for(const branch of ['fifo','map','auto','open']){
+    if(lag<=1&&branch!=='auto')continue;
+    config[prefix+'-'+branch+'-'+lag]={lag,branch};
+  }
+  config[prefix+'-auto-off']={lag:-1,branch:'auto'};
   return config;
 }

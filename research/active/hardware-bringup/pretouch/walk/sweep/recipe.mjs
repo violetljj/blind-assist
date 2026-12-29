@@ -1,7 +1,7 @@
 // A coarse search, open development only. The physical fit and tuning
 // geometries are disjoint. Older occupancy examples are never the exam.
 import {panel,attitudes,limited,expected} from './choices.mjs';
-import {routes} from './dispatch.mjs';
+import {routes,clockRoutes} from './dispatch.mjs';
 
 function parameters(prefix){
   const config={};
@@ -80,6 +80,12 @@ export function recipe(name,stage){
       base:['p1'],branches:[
         {name:'db',group:'schedule',config:routes('D'),sha:expected.db},
         {name:'qb',group:'schedule',config:routes('Q'),sha:expected.qb}]};
+  }
+  if(name==='retime'&&['lab','four','exam','field','stress'].includes(stage)){
+    return {view:stage==='field'||stage==='four'?['body/straight@33+sync']:'standard',
+      base:['p1'],branches:[
+        {name:'db',group:'recheck',config:clockRoutes('D'),sha:expected.db},
+        {name:'qb',group:'recheck',config:clockRoutes('Q'),sha:expected.qb}]};
   }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }
