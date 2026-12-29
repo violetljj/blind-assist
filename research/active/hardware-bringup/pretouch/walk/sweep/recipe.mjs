@@ -14,6 +14,13 @@ function parameters(prefix){
 }
 const baselines=['p1','vote','lanes','none','all','one'];
 export function recipe(name,stage){
+  if(name==='fixture'&&stage==='field'){
+    const variants=['body','bodyOpen',...['bodyPanel','bodyCrooked','bodyGuard','bodySkew']
+      .flatMap(prefix=>[0,50,100].map(p=>prefix+p))];
+    return {view:variants.map(mode=>primary.replace('body/',mode+'/')),base:[],branches:[
+      {name:'geometry',group:'online',config:{R:{}}},
+      {name:'db',group:'online',sha:expected.db,config:{liveD:{}}}]};
+  }
   if(name==='hints'&&['field','head'].includes(stage)){
     const extra=stage==='field'?{armD:{shoulders:true}}:{regionalD:{regional:true}};
     return {view:[primary,...adapters.map(s=>primary+'+'+s)],base:['p1'],branches:[

@@ -14,7 +14,14 @@ const shoulderSet=stage=>{
     method('p1','armD'),method('liveD','armD'),method('R','armR'),
     method('regionalQ','armQ'),method('p1','armR'),method('p1','armQ')]];
 };
+const fixture=acquisition('field','fixture');
+const adjusted=mode=>primary.replace('body/',mode+'/');
+const yawTests=['liveD','R'].flatMap(base=>
+  ['bodyPanel','bodyCrooked','bodyGuard','bodySkew'].flatMap(prefix=>
+    ['body',prefix+'0',prefix+'100'].map(source=>({
+      base,before:adjusted(source),after:adjusted(prefix+'50')}))));
 export const sets={
+  fixture:[fixture,fixture,yawTests],
   arm:shoulderSet('field'),glanceAtArm:shoulderSet('shoulder'),
   chest:[field,field,[...common,method('R','liveD'),method('liveD','regionalQ'),
     method('liveQ','regionalQ')]],

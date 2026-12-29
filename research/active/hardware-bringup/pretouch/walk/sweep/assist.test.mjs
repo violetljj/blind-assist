@@ -39,3 +39,23 @@ test('assist does not change depth or delivery, uses no future optical truth',()
     }
   }
 });
+
+test('partial board correction changes only startup heading and preserves previous full controls',()=>{
+  const scene=fresh[1],record=capture(scene,{kind:'walk',seed:71,wearSeed:3,offset:-2,rho:.19,ambient:21});
+  const views=mode=>assisted(scene,record,mode).ticks.filter(t=>t.f).map(t=>t.f.views[0]);
+  const reference=views('body');
+  for(const family of ['bodyPanel','bodyCrooked','bodyGuard','bodySkew']){
+    const [no,half,full]=[0,50,100].map(n=>views(family+n));
+    if(family!=='bodyCrooked')assert.deepEqual(full,views(family));
+    assert.ok(Math.abs(half[0].yaw-full[0].yaw)>.001);
+    for(const [i,v] of half.entries()){
+      assert.equal(no[i].yaw,reference[i].yaw);
+      assert.ok(Math.abs(2*v.yaw-full[i].yaw-no[i].yaw)<1e-10);
+      for(const key of ['pitch','roll','x','y','s','depth']){
+        assert.deepEqual(no[i][key],v[key]);
+        assert.deepEqual(full[i][key],v[key]);
+      }
+    }
+  }
+  assert.throws(()=>views('bodySkew25'));
+});

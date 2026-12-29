@@ -30,7 +30,7 @@ export function steps(path='main',jobs=6){
       'visibility',name,...(delay===33?[33]:[]));
   };
   if(path!=='models'){
-    stage('field',full?'deploy layers contest travel dispatch retime arm repeat hints':'deploy',33);
+    stage('field',full?'deploy layers contest travel dispatch retime arm repeat hints fixture':'deploy',33);
     write('results/contrast-chest.json','report','chest');
     write('results/field/anatomy.json','anatomy','field');
     write('results/field/invisible.json','invisible','field');
@@ -41,7 +41,7 @@ export function steps(path='main',jobs=6){
     stage('stress','contest dispatch retime',100);
     stage('head','deploy travel hints',33);
     stage('shoulder','arm repeat');
-    for(const key of ['inputs','forehead','mounts','optics','layers','fast','arm','glanceAtArm'])
+    for(const key of ['inputs','forehead','mounts','optics','layers','fast','arm','glanceAtArm','fixture'])
       write('results/contrast-'+key+'.json','report',key);
     for(const tag of ['anatomy','invisible','feed-check'])write('results/head/'+tag+'.json',tag,'head');
     for(const stage of ['field','head'])

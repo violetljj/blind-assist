@@ -43,23 +43,29 @@ function motionSamples(record){
 }
 
 export function assisted(scene,record,mode,quality=false){
-  const affected=['body','bodyPanel','bodyShift','bodyGuard','bodyOpen','bodySkew'].includes(mode);
+  // Optional diagnostic. Keep the panel-derived pitch, vary only the
+  // startup yaw correction. Both movement and board heading remain hidden.
+  const weighted=/^(bodyPanel|bodyCrooked|bodyGuard|bodySkew)(0|50|100)$/.exec(mode);
+  const base=weighted?.[1]??mode;
+  const weight=weighted?Number(weighted[2])/100:1;
+  const affected=['body','bodyPanel','bodyShift','bodyGuard','bodyOpen','bodySkew'].includes(base)||
+    (base==='bodyCrooked'&&!!weighted);
   if(!affected&&!['yaw','panel','drift','fused','skew','tilt'].includes(mode))
     return replay(scene,record,mode,quality);
   if(affected&&!contaminated.has(record.frames))
     contaminated.set(record.frames,disturbed(scene,record));
   const stream=affected?contaminated.get(record.frames):null;
-  const dynamic=['drift','fused','skew','bodyShift','bodyGuard','bodyOpen','bodySkew'].includes(mode);
+  const dynamic=['drift','fused','skew','bodyShift','bodyGuard','bodyOpen','bodySkew'].includes(base);
   const corrections=dynamic?stream??motionSamples(record):null;
   const fixture=!['drift','body','bodyOpen'].includes(mode);
-  const fix=fixture&&record.frames.length?bias(record,mode==='skew'||mode==='bodySkew'):null;
+  const fix=fixture&&record.frames.length?bias(record,['skew','bodySkew','bodyCrooked'].includes(base)):null;
   const {poses,calibration}=course(scene);
   const head=record.profile?.head;
   const frames=record.frames.map((frame,i)=>{
     const {pitch,roll,yaw}=stream?stream[i]:frame.imu;
     const imu={pitch,roll,yaw};
     if(fix){
-      if(mode!=='tilt')imu.yaw+=fix.yaw;
+      if(mode!=='tilt')imu.yaw+=weight*fix.yaw;
       if(mode!=='yaw')imu.pitch+=fix.pitch;
     }
     if(corrections){
