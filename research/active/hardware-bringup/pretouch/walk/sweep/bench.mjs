@@ -29,6 +29,7 @@ function measure(name,observations,db,qb){
       case 'p1':step=fastPoint(cfg);break;
       case 'R':step=predictor(cfg,null,{publish:emit});break;
       case 'liveD':step=predictor(cfg,db,{publish:emit});break;
+      case 'armD':step=predictor(cfg,db,{publish:emit,shoulders:true});break;
       case 'regionalQ':step=predictor(cfg,qb,{publish:emit,regional:true});break;
       case 'pointOnly':{
         const fast=pointLane(cfg,setting(cfg,false));
@@ -78,7 +79,7 @@ export function bench(root,reps=5){
     const {ticks,calibration}=replay(scene,record,primary,quality);
     return {ticks,calibration};
   }));
-  const names=['p1','pointOnly','spatialOnly','R','liveD','regionalQ'];
+  const names=['p1','pointOnly','spatialOnly','R','liveD','armD','regionalQ'];
   const rounds=names.map(()=>[]),runOne=i=>measure(names[i],
     trials[+(names[i]==='regionalQ')],db,qb);
   for(let i=0;i<names.length;i++)runOne(i);

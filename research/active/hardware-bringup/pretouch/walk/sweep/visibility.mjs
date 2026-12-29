@@ -148,7 +148,8 @@ function equal(a,b){
   return true;
 }
 
-export function diagnose(yes,no,dual,track=course(yes.scene),profile={}){
+export function diagnose(yes,no,dual,track=course(yes.scene),profile={},lead=LEAD){
+  if(!Number.isFinite(lead)||lead<0)throw Error('Invalid diagnostic deadline');
   const {cfg,poses,boxes,hit}=track;
   const delay=profile.delay??cfg.delay;
   if(!Number.isFinite(delay)||delay<0)throw Error('Invalid visibility delay');
@@ -162,7 +163,7 @@ export function diagnose(yes,no,dual,track=course(yes.scene),profile={}){
   // Last eligible *delivery tick*, not the exposure that ends at the deadline.
   let last=-Infinity;
   for(const p of poses){
-    if(p.t>hit.t-LEAD+EPS)break;
+    if(p.t>hit.t-lead+EPS)break;
     last=p.t;
   }
   const trace=tracer(boxes,profile),wear=inertialTrack(...mountInputs(u,profile));

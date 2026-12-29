@@ -170,3 +170,11 @@ test('profile delay filters existing captures without shifting exposures or edit
   assert.deepEqual(diagnose(a,b,true,track),diagnose(a,b,true,track,
     {sub:4,slots:null,exposure:32,delay:101}));
 });
+
+test('a contact-time visibility diagnostic can only extend the deadline prefix',()=>{
+  const a=item(),b=item(false);
+  const timely=diagnose(a,b,true),full=diagnose(a,b,true,course(a.scene),{},0);
+  assert.ok(full.frames>timely.frames);
+  assert.equal(full.frames,a.record.frames.length);
+  assert.throws(()=>diagnose(a,b,true,course(a.scene),{},-.1),/deadline/);
+});
