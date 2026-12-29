@@ -4,6 +4,8 @@ import {panelFrames,planeBias,skewDegrees} from './panel.mjs';
 import {course,replay} from './stream.mjs';
 import {inertialTrack,sampleIMU} from './imu.mjs';
 import {shift} from './shift.mjs';
+import {disturbed} from './body-imu.mjs';
+const contaminated=new WeakMap();
 
 const cache=new WeakMap();
 const fixtures=new Map();
@@ -22,7 +24,7 @@ function bias(record,skew){
 }
 
 function motionSamples(record){
-  if(!cache.has(record)){
+  if(!cache.has(record.frames)){
     const {kind,wearSeed,offset}=record.unit;
     // Recreate the same measurement stream, without saving any truth fields
     // in the online estimate. Require bit equality on the original angles.
@@ -34,31 +36,41 @@ function motionSamples(record){
         throw Error('Inertial replay mismatch');
       return z;
     });
-    cache.set(record,series);
+    cache.set(record.frames,series);
   }
-  return cache.get(record);
+  return cache.get(record.frames);
 }
 
 export function assisted(scene,record,mode,quality=false){
-  if(!['yaw','panel','drift','fused','skew','tilt'].includes(mode))
+  const affected=['body','bodyPanel','bodyShift','bodyGuard','bodyOpen','bodySkew'].includes(mode);
+  if(!affected&&!['yaw','panel','drift','fused','skew','tilt'].includes(mode))
     return replay(scene,record,mode,quality);
-  const dynamic=['drift','fused','skew'].includes(mode);
-  const corrections=dynamic?motionSamples(record):null;
-  const fix=mode!=='drift'&&record.frames.length?bias(record,mode==='skew'):null;
+  if(affected&&!contaminated.has(record.frames))
+    contaminated.set(record.frames,disturbed(scene,record));
+  const stream=affected?contaminated.get(record.frames):null;
+  const dynamic=['drift','fused','skew','bodyShift','bodyGuard','bodyOpen','bodySkew'].includes(mode);
+  const corrections=dynamic?stream??motionSamples(record):null;
+  const fixture=!['drift','body','bodyOpen'].includes(mode);
+  const fix=fixture&&record.frames.length?bias(record,mode==='skew'||mode==='bodySkew'):null;
   const {poses,calibration}=course(scene);
   const frames=record.frames.map((frame,i)=>{
-    const imu={...frame.imu};
+    const {pitch,roll,yaw}=stream?stream[i]:frame.imu;
+    const imu={pitch,roll,yaw};
     if(fix){
       if(mode!=='tilt')imu.yaw+=fix.yaw;
       if(mode!=='yaw')imu.pitch+=fix.pitch;
     }
     if(corrections){
       const {dx,dy,ds}=corrections[i],p=poses[4*i];
-      Object.assign(imu,{x:p.x+dx,y:calibration.height-p.duck-41+dy,s:p.s+16+ds});
+      // Reject implausible multi-centimetre translations as a unit; do not
+      // saturate each component into a new, apparently credible correction.
+      const guarded=affected&&mode!=='bodyShift';
+      if(!guarded||Math.hypot(dx,dy,ds)<=3.5)
+        Object.assign(imu,{x:p.x+dx,y:calibration.height-p.duck-41+dy,s:p.s+16+ds});
     }
     return {...frame,imu};
   });
-  const obs=replay(scene,{unit:record.unit,frames},'imu',quality);
+  const obs=replay(scene,{...record,frames},'imu',quality);
   obs.unit.mode=mode;
   return obs;
 }

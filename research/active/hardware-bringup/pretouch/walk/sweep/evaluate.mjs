@@ -5,18 +5,23 @@ import {score} from '../occupancy/harness.mjs';
 import {replay as peaks} from './peaks.mjs';
 import {bodyEstimate,worldPolicies} from './blind-body.mjs';
 
-export function replay(scene,record,mode,quality=false){
-  const [view,variant,...rest]=mode.split('/');
-  if(rest.length)throw Error('Bad body adapter');
-  const obs=peaks(scene,record,view,quality);
-  if(!variant)return obs;
-  const masked=bodyEstimate(obs,variant);
-  masked.unit.mode=mode;
-  return masked;
-}
 import {evidence,decide,level,fastPoint} from './ribbon.mjs';
 import {lanes} from './lanes.mjs';
 import {tracker,resolve,gate} from './relay.mjs';
+import {condition} from './condition.mjs';
+import {timeOverride} from './acquisition.mjs';
+
+export function replay(scene,record,mode,quality=false){
+  const [route,...modifiers]=mode.split('+');
+  const [base,ms,...duplicate]=route.split('@');
+  const [view,variant,...rest]=base.split('/');
+  if(rest.length||duplicate.length)throw Error('Bad observation adapter');
+  if(ms!==undefined)record=timeOverride(record,Number(ms));
+  const obs=peaks(scene,record,view,quality);
+  const masked=variant?bodyEstimate(obs,variant):obs;
+  masked.unit.mode=mode;
+  return condition(masked,record,modifiers);
+}
 
 const old=policies('p1');
 export function methods(){

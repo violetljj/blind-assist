@@ -22,7 +22,8 @@ function components(frame,quality){
   function layer(depth,signal,offset){
     for(let k=0;k<64;k++)if(depth[k]>0){
       const [x,y,s]=frame.points[i++];
-      const range=Math.hypot(x-v.x,y-v.y,s-v.s);
+      const o=v.centres?.[k]??v;
+      const range=Math.hypot(x-o.x,y-o.y,s-o.s);
       const power=quality?signal[k]*(range/100)**2:0;
       nodes[k+offset]={x,y,s,w:pitchWidth*depth[k],k,power};
     }

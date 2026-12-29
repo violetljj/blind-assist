@@ -63,5 +63,16 @@ export function recipe(name,stage){
     return {view:'standard',base:['p1','lanes'],branches:[
       {name:'geometry',group:'full',config:simple},...learned]};
   }
+  if(name==='physical'&&['twins','dense','fine','four','short','bands'].includes(stage))
+    return panel('standard');
+  if(name==='active'&&['lab','exam','four'].includes(stage))
+    return panel(['imu','body','panel','bodyPanel','fused','bodyShift','bodyGuard','bodySkew',
+      'body/straight','bodyPanel/straight','bodyGuard/straight']);
+  if(name==='timing'&&['four','short','bands'].includes(stage))
+    return panel(['imu/straight','imu/straight+mid','imu/straight+sync',
+      'imu/straight@33','imu/straight@33+mid','imu/straight@33+sync','imu/straight@167+sync']);
+  if(name==='gains'&&['four','twins','exam'].includes(stage))
+    return panel(['imu','imu+gain','imu+harsh','bodyPanel:near60/straight',
+      'bodyPanel:near60/straight+gain','bodyPanel:near60/straight+harsh']);
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }
