@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预触 2 · 穿行与光子实验室</title><link rel="stylesheet" href="./walk.css">
+</head><body>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M6 13 21 5l13 7-15 8zM6 20l13 7 15-8M6 27l13 7 15-8"/></svg>预触 <small>PRETOUCH　/　02</small></div>
+<nav id="nav"><button data-tab="walk" aria-pressed="true">穿行实验</button><button data-tab="lab">光子台</button><button data-tab="table">同轨对照</button></nav>
+<div class="row"><button id="help">说明</button><button id="load">载入</button><input id="file" type="file" accept=".json" hidden><button id="save" class="outline">导出轨迹 ↓</button></div></header>
+<main><section id="walk">
+<div class="left">
+<div class="viewer">
+<canvas id="world" aria-label="三维试验场，拖动旋转，滚轮缩放"></canvas>
+<div class="overlay">
+<div class="metric"><small id="mode"></small><b id="mileage"></b><small id="clock"></small></div>
+<div class="row"><div class="switch" id="angles"><button data-mode="iso" aria-pressed="true">立体</button><button data-mode="follow">跟随</button><button data-mode="eye">人眼</button><button data-mode="side">侧面</button><button data-mode="front">正面</button></div><button id="cone">视锥</button><button id="cloud">点云</button></div>
+</div>
+<div id="notice" hidden></div><div id="caption"></div><div id="flat" hidden>WebGL 不可用 · 正交截面</div>
+</div>
+<div class="console">
+<div class="transport row">
+<button class="main" id="play">播放</button><button id="restart" title="回到起点">↺</button>
+<button id="drive" class="outline">接管假人</button>
+<select id="rate" aria-label="倍速"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<div class="spacer"></div>
+<button id="prev" title="上一帧（←）">−1 帧</button><button id="next" title="下一帧（→）">+1 帧</button>
+<label class="pauseAt"><input type="checkbox" id="pauseAt" checked>接触暂停</label>
+</div>
+<div class="row gauges"><span>左</span><div><i id="left"></i></div><b id="part">—</b><div><i id="right"></i></div><span>右</span></div>
+<div id="history"><canvas id="strip" width="1650" height="100"></canvas>
+<input id="seek" type="range" min="0" max="1" step="1" aria-label="拖动复查轨迹">
+<div class="legend"><span>0 m</span><span id="pathInfo"></span><span>12 m</span></div></div>
+<div class="row markers"><small>接触事件</small><select id="events" aria-label="跳转至接触事件"></select>
+<button id="before">前 1 秒</button><button id="locate">定位</button><button id="restore" title="撤销最近一次接管或改参" disabled>还原</button></div>
+</div></div>
+<aside id="panel">
+<div class="row route"><select id="preset" aria-label="路线"></select><button id="shuffle">随机</button></div>
+<div class="switch" id="panes"><button data-page="read" aria-pressed="true">实时回波</button><button data-page="hardware">传感器</button><button data-page="design">布景</button></div>
+<div id="read">
+<div class="row title"><h3 id="sensorName">胸前 dToF</h3><select id="eye" aria-label="肩侧"><option value="0">左肩</option><option value="1">右肩</option></select><span id="sample"></span></div>
+<div class="viewdata"><canvas id="grid" width="384" height="384" aria-label="选取测距区"></canvas><div><small id="cell"></small><div id="distance" class="big"></div><p id="details"></p><button id="auto">追踪最强区</button></div></div>
+<div class="row title"><h3 id="chartName">光子到达直方图</h3><span id="amp"></span></div>
+<canvas id="trace" width="820" height="250"></canvas>
+<p id="state"></p><button class="outline full" id="inspect">在光子台拆解回波 ↗</button>
+</div>
+<div id="hardware" hidden>
+<label>光学模型<select id="model"><option value="tof">脉冲 dToF · 8×8</option><option value="8">几何 · 8×8</option><option value="24">几何 · 24×16</option><option value="48">几何 · 48×32</option></select></label>
+<label>安装位置<select id="mount"><option value="chest">胸前</option><option value="head">头部</option><option value="dual">双肩</option></select></label>
+<label><span id="noiseLabel">光子涨落</span><input type="checkbox" id="noise" checked></label>
+<div id="rigSettings"></div>
+<p>背景单位：15 ms 时每时间格的期望计数。仰角正值朝上。双肩为两份独立发射预算。</p></div>
+<div id="design" hidden>
+<p id="description"></p><div class="row"><select id="object" aria-label="编辑障碍"></select><button id="add">＋</button><button id="remove">移除</button></div>
+<div id="shape"></div><div id="person"></div>
+<p>障碍以中心和完整尺寸定义。近红外反射率不由画面颜色决定。改变速度会重建参考路径。</p>
+</div>
+<div class="story"><div class="row"><button id="straight">直行</button><button id="demo">避让示范</button><button id="return">回正</button><button id="impact">首触</button></div><p id="verdict"></p></div>
+</aside>
+
+</section>
+<section id="lab" hidden></section>
+<section id="table" hidden>
+<div class="row"><div><small>REPLAY　/　固定人体轨迹</small><h1>换传感器，重走同一趟</h1></div><div class="spacer"></div><button id="csv" class="outline">导出 CSV ↓</button></div>
+<p id="compareNote"></p><canvas id="path" width="2200" height="285"></canvas>
+<table><thead><tr><th>方案</th><th>有回波帧</th><th>首次提醒</th><th>首报提前量</th><th>提醒次数</th><th>提醒总时长</th><th></th></tr></thead><tbody id="tests"></tbody></table>
+<p>统计截至首次接触，帧数按已送达计。任意预警未必指向接触目标。几何模式关闭噪声；不同阵列的纵向视场和量程口径也会变化。</p></section>
+<footer><span>合成环境 · 物理参数未标定 · 不用于真实通行判断</span><span>60 Hz 运动　/　15 Hz 观测</span></footer>
+</main>
+<dialog id="guide"><button id="close">关闭 ×</button><h2>复核轨迹</h2>
+<p>载入或拖入引擎的轨迹 JSON。只使用配置、场景和人体轨迹，接触与测距均会重算。导出可回到命令行继续分析。</p>
+<h3>定位接触</h3><p>用下方事件列表找到具体障碍与部位，或点击「前 1 秒」。← / → 逐帧，Shift + 方向键跳 1 秒，空格播放。运动以 60 Hz 记录，事件使用连续接触时刻，播放停在包含它的运动帧末端。接触后允许穿透，不模拟冲击力或人的反应。</p>
+<h3>检查输入</h3><p>点云只显示当前记忆范围内的抽样回波。视锥示意截面在光轴前 180 cm，并非量程上限。三维场景中只有橙色盒体计入测距和接触；第三人称下遮挡假人的盒体会变透明。左右灯带表示受压侧，不是转向建议，空白不代表安全。</p>
+<h3>编辑与接管</h3><p>点选三维障碍或切换「布景」可修改尺寸。传感器设置沿用原轨迹，改变速度会重建轨迹。「避让示范」针对交替避让，「回正」针对短杆与深檐；两者按固定脚本运动，不会自行规划。</p>
+<p>点「接管假人」后，A / D 侧移，Q / E 偏头，S 下蹲。释放键位后，身躯保持所在位置，头与高度逐步复位。接管会替换后续轨迹；「还原」可恢复最近一项修改。为保留多份试验，请先导出轨迹。</p></dialog>
+<div id="error" role="alert" hidden></div><script type="module" src="./walk.mjs"></script></body></html>

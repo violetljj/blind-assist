@@ -2,6 +2,7 @@
 
 | Date | Code version | Configuration changes | Metrics (units/denominators) | Conclusion / result link |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | 预触 2 `add6aced`，Node v24.24.0 | EXPLORE 工程；同一首杆，96 个物理 dToF 条件，首触停止，串行和 6 线程各 3 次，不改设备或 Android | 每轮 3,072 个送达帧 / 262,144 测区，中位 929.90 → 447.69 ms，6 份结果摘要相同；64 趟及时、32 趟迟报；#2 追溯到第 12 区，网页与引擎 120 格一致 | [结果与边界](pretouch/walk/RESULTS.md)。无实机标定，非真实预警效果。`artifacts.local/work/pretouch-walk-20261229/` |
 | 2026-12-29 | `pretouch-1.0` / `9e4eafbf` | EXPLORE，合成几何。固定宽框、静态轮廓、额外头位共用胸前深度；同目标头位，配对保持偏移与临近才偏头。仅本机，不改 Android | 480 对、960 趟。每组接触 180 趟、未接触 300 趟。静态轮廓两组各 152 趟及时、22 趟误报；加头位两组分别 180 / 153 趟及时，17 / 31 趟误报。及时线为首报提前 0.80 s | [预触 · 结果与反例](pretouch/RESULTS.md)。临近动作时 28 趟漏报中 27 趟仅转为迟报；不代表真实佩戴效果。`artifacts.local/work/pretouch-20261229/batch/` |
 | 2026-12-13 | `ThreeSceneReplayTest`，基于 `81afb52b`，ONNX Runtime 1.26.0 CPU | EXPLORE；对比基础测距、仅交换行列、强 ToF 和两条融合路径。复用 4 段静态和 5 段移动开发记录，不训练、不调阈值、不改首页。交付逐帧记录和实测版；真机与音频 NOT_TESTED | 9 段共 1,019 帧；空走廊 81 帧，基础 4 次请求、交换行列 2 次、强 ToF 及两条融合均 0 次。横杆 153 帧，假定水平静止时强 ToF 第 1.563 秒首次提示头部 | [逐段结果](THREE_SCENES_20261213.md)。首次回放目录尾号 `880418404834468326`；两次构建参数错误在执行前退出，保留 `three-scene-replay-build-*.log` |
 | 2026-12-13 | `ThreeSceneReplayTest`，基于 `ca2caefb` | 复用上述四段静态数据，增加 −10°、−25° 输入姿态对照。测距行列对照改用与实测包共用的 `H3Reference.axisProbe` | 9 段原始逐帧输出和汇总一致。横杆首次头部请求分别为 10.782 秒、10.579 秒；−25° 首个请求只报身体 | [先核对佩戴角度](THREE_SCENES_20261213.md)，不能据此选择实际安装角。输出目录尾号 `79709143738447268` |

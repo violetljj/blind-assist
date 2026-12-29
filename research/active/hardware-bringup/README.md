@@ -4,7 +4,8 @@ AtomS3R-M12 拍彩色画面，板上的 BMI270 记录姿态；XIAO ESP32-S3 连�
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
-| 不接硬件，试验悬空障碍与头、肩的接触 | [预触 · 离线 3D 仿真台](pretouch/README.md) · [480 对合成轨迹的结果与反例](pretouch/RESULTS.md) |
+| 无硬件仿真、复查异常回波 | [预触 2 · 无界面引擎 / Python / CLI](pretouch/walk/README.md) · [dToF 物理边界](pretouch/walk/TOF.md) · [速度与一致性](pretouch/walk/RESULTS.md) |
+| 复核最初的单杆假设 | [预触 1 · 离线 3D 仿真台](pretouch/README.md) · [480 对合成轨迹的结果与反例](pretouch/RESULTS.md) |
 | 看横杆、玻璃门、空走廊什么时候提醒 | [9 段眼镜回放与另外两组对照](THREE_SCENES_20261213.md) · [用同一趟数据比较提醒](../../../docs/HARDWARE_OBSTACLE_DEMO.md#同一趟基础测距和融合各会提醒几次) |
 | 用已配好的眼镜 | [手机采集与导出](../../../docs/PHONE_DATA_CAPTURE.md) · [基础提醒和融合演示](../../../docs/HARDWARE_OBSTACLE_DEMO.md) |
 | 换热点、排查断线 | [双网络配置与手机采集](#双网络配置与手机采集) · [热点切换实测](HOTSPOT_PRIORITY_20261013.md) |
