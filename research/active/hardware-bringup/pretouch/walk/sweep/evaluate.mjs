@@ -16,6 +16,7 @@ export function replay(scene,record,mode,quality=false){
 }
 import {evidence,decide,level,fastPoint} from './ribbon.mjs';
 import {lanes} from './lanes.mjs';
+import {tracker,resolve,gate} from './relay.mjs';
 
 const old=policies('p1');
 export function methods(){
@@ -25,13 +26,14 @@ export function methods(){
 
 // Share per-tick candidate extraction across parameter variations, never
 // between trajectories and never from a later clock tick.
-function rankers(model,config){
+function rankers(model,config,group){
   let step,stamp,state;
   return Object.fromEntries(Object.entries(config).map(([name,params])=>[name,cfg=>{
-    step??=evidence(cfg,model);
+    step??=group?tracker(cfg,model,group):evidence(cfg,model);
     return (p,f)=>{
       if(p!==stamp){stamp=p;state=step(p,f)}
-      const answer=decide(p,state,params);
+      const answer=group?resolve(p,state,params):decide(p,state,params);
+      if(group&&gate(state,params)&&state.fast!==answer)throw Error('Replaced immediate point');
       if(params.guard==='locked'&&level(state.fast)>=.45&&level(answer)<.45)
         throw Error('Fast-channel veto in locked branch');
       return answer;
@@ -50,13 +52,14 @@ export function compare(item,mode,ctx,trace=null){
     if(!base[name]||name==='vote'&&mode.endsWith(':both'))throw Error('Bad method '+name);
     run[name]=base[name];
   }
-  for(const {model,config} of ctx.branches){
-    if(!model.quality)Object.assign(run,rankers(model,config));
+  for(const {model,config,group} of ctx.branches){
+    if(!model?.quality)Object.assign(run,rankers(model,config,group));
   }
   if(Object.keys(run).length)result.push(...score(obs,worldPolicies(obs,run),trace));
-  for(const {model,config} of ctx.branches)if(model.quality){
-    const measured=replay(scene,record,mode,true);
-    result.push(...score(measured,worldPolicies(measured,rankers(model,config)),trace));
+  let measured;
+  for(const {model,config,group} of ctx.branches)if(model?.quality){
+    measured??=replay(scene,record,mode,true);
+    result.push(...score(measured,worldPolicies(measured,rankers(model,config,group)),trace));
   }
   return result;
 }

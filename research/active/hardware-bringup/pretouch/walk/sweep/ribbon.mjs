@@ -11,7 +11,7 @@ export const fastPoint=c=>points(c,{duration:0,padding:0,advance:1.15});
 export const level=v=>Math.max(v.left,v.right);
 const none=Object.freeze({left:0,right:0,source:null,part:null,captured:null});
 
-function fitPoint(fast,p,cfg){
+export function fitPoint(fast,p,cfg){
   if(!fast.source)return null;
   const [x,y,s]=fast.source;
   const a=body(cfg.height-p.duck,p.lean).find(f=>f.id===fast.part);
@@ -30,8 +30,8 @@ export function evidence(cfg,model){
     throw Error('Feature schema changed');
   const collect=surfaces(cfg,model.quality,model.edge),instant=fastPoint(cfg);
   let prior=[],last=-Infinity;
-  return (p,f)=>{
-    const fast=instant(p,f),point=fitPoint(fast,p,cfg);
+  return (p,f,quick=null)=>{
+    const fast=quick?.fast??instant(p,f),point=quick?quick.point:fitPoint(fast,p,cfg);
     if(f&&f.t>last+EPS&&f.t<=p.t+EPS){
       last=f.t;
       const current=collect(p,f);

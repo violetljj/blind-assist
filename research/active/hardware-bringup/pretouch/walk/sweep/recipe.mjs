@@ -37,5 +37,23 @@ export function recipe(name,stage){
     });
     return {view:'standard',base:['p1','lanes'],branches};
   }
+  if(name==='routing'&&['lab','legacy'].includes(stage)){
+    const simple={};
+    for(const repeats of [1,2,3])for(const margin of [0,.6,1.2])for(const horizon of [.75,.98,1.10]){
+      const key=['rule',repeats,margin,horizon].join('-');
+      simple[key]={core:3.25,horizon,margin,repeats};
+    }
+    const learned=['db','qb'].map(name=>{
+      const config={};
+      for(const horizon of [1.10,1.24])for(const cut of [.63,.70,.77,.84])
+        for(const credit of [0,.14,.28])for(const relief of [0,.12]){
+          const key=[name,horizon,cut,credit,relief].join('-');
+          config[key]={core:3.25,horizon,cut,credit,relief,caution:.08};
+        }
+      return {name,group:'full',config};
+    });
+    return {view:'standard',base:['p1','lanes'],branches:[
+      {name:'geometry',group:'full',config:simple},...learned]};
+  }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

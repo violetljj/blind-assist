@@ -6,6 +6,7 @@ import {recipe} from './recipe.mjs';
 
 export function context(root,design){
   const branches=design.branches.map(branch=>{
+    if(branch.name==='geometry')return {...branch,sha256:null,model:null};
     const model=json(join(root,'models',branch.name+'.json'));
     const sha256=hash(JSON.stringify(model));
     if(sha256!==json(join(root,'models',branch.name+'.meta.json')).sha256)
@@ -26,7 +27,7 @@ if(!isMainThread&&import.meta.main){
   const design=recipe(name,stage),ctx=context(root,design);
   const sources=ctx.branches.map(b=>b.sha256);
   const files=['run','recipe','evaluate','lanes','ribbon','surfaces','trees','stream','optical',
-    'assist','panel','shift','imu','peaks','edge','blind-body',
+    'assist','panel','shift','imu','peaks','edge','blind-body','relay',
     '../../model','../../contact','../occupancy/design','../occupancy/harness','../occupancy/points',
     '../occupancy/contour','../occupancy/patch','../occupancy/volume','../run','../engine','../course'];
   await execute({url:import.meta.url,dir:join(root,'results',stage,name),jobs:+n,count:run.count,
