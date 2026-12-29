@@ -29,7 +29,7 @@ if(!isMainThread&&import.meta.main){
   const sources=ctx.branches.map(b=>b.sha256);
   const files=['run','recipe','evaluate','lanes','ribbon','surfaces','trees','stream','optical',
     'assist','panel','shift','imu','peaks','edge','blind-body','relay','choices',
-    'body-imu','acquisition','condition',
+    'body-imu','acquisition','condition','dispatch',
     '../../model','../../contact','../occupancy/design','../occupancy/harness','../occupancy/points',
     '../occupancy/contour','../occupancy/patch','../occupancy/volume','../run','../engine','../course'];
   await execute({url:import.meta.url,dir:join(root,'results',stage,name),jobs:+n,count:run.count,

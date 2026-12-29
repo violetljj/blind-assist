@@ -1,6 +1,7 @@
 // A coarse search, open development only. The physical fit and tuning
 // geometries are disjoint. Older occupancy examples are never the exam.
-import {panel,attitudes,limited} from './choices.mjs';
+import {panel,attitudes,limited,expected} from './choices.mjs';
+import {routes} from './dispatch.mjs';
 
 function parameters(prefix){
   const config={};
@@ -74,5 +75,11 @@ export function recipe(name,stage){
   if(name==='gains'&&['four','twins','exam'].includes(stage))
     return panel(['imu','imu+gain','imu+harsh','bodyPanel:near60/straight',
       'bodyPanel:near60/straight+gain','bodyPanel:near60/straight+harsh']);
+  if(name==='dispatch'&&['lab','four','exam','field','stress'].includes(stage)){
+    return {view:stage==='field'||stage==='four'?['body/straight@33+sync']:'standard',
+      base:['p1'],branches:[
+        {name:'db',group:'schedule',config:routes('D'),sha:expected.db},
+        {name:'qb',group:'schedule',config:routes('Q'),sha:expected.qb}]};
+  }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

@@ -83,7 +83,11 @@ export function reduce(root,stage,name){
         const u=a[k],v=b[k];
         audit(u);audit(v);
         ok(u.name===names[k%nMethods]&&u.id===x.id&&v.id===x.id+1,'order');
-        ok(u.stop===x.stop&&v.stop===y.stop&&u.frames===x.frames&&v.frames===y.frames,'window');
+        ok(u.stop===x.stop&&v.stop===y.stop,'contact window');
+        const delay=Number(u.mode.match(/@(\d+)/)?.[1]??100)/1000;
+        const delivered=stop=>Math.max(0,1+Math.floor(
+          (Math.floor(stop*60+1e-8)/60-delay)*15+1e-8));
+        ok(u.frames===delivered(u.stop)&&v.frames===delivered(v.stop),'delivery window');
         for(const f of fields.slice(1))ok(u[f]===v[f],'unmatched '+f);
         const {kind,mode,name:method}=u;
         ok(mode===modes[Math.floor(k/nMethods)],'wrong mode');
