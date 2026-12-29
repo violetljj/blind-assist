@@ -2,7 +2,8 @@
 
 | Date | Code version | Configuration changes | Metrics (units/denominators) | Conclusion / result link |
 | --- | --- | --- | --- | --- |
-| 2026-12-30 | 预触 2 复算 `7db78d50` / 脉冲 `cadda8c9` | EXPLORE 合成，Node v24.24.0。两挂点纯数据流复算，另查单通道触觉指令 | 15,336 趟 46,008 条计分无报警差异。胸前 liveD 4,608 对改为限次补振，及时 3917→3903，负例激活 359.3→212.4 s | [证据与耗时](pretouch/walk/sweep/RECEIPTS.md) · [脉冲](pretouch/walk/sweep/PULSES.md)。共 80,000 趟，10,995,040 条计分，未测感知。`artifacts.local/work/sweep-20261230/` |
+| 2026-12-30 | 预触 2 平板 `44a4a2f9` | EXPLORE 合成，复用胸前 4,608 对，启动俯仰校准，改变偏航权重，平移单独控制 | 偏摆板、受限平移，liveD 全→半偏航修正，及时 3899→3951，误报 853→829，无关联 184→173 | [校准取舍](pretouch/walk/sweep/FIXTURE.md)。正对板与水平偏摆下收益不同 |
+| 2026-12-30 | 预触 2 复算 `7db78d50` / 脉冲 `cadda8c9` | EXPLORE 合成，Node v24.24.0。两挂点纯数据流复算，另查单通道触觉指令 | 15,336 趟 46,008 条计分无报警差异。胸前 liveD 4,608 对改为限次补振，及时 3917→3903，负例激活 359.3→212.4 s | [证据与耗时](pretouch/walk/sweep/RECEIPTS.md) · [脉冲](pretouch/walk/sweep/PULSES.md)。共 80,000 趟，11,253,088 条计分，未测感知。`artifacts.local/work/sweep-20261230/` |
 | 2026-12-30 | 预触 2 肩部 `dbf1a976` / 头偏 `9db7df24` | EXPLORE 合成，复用胸前记录，另取 52 对擦肩。改变未观测的头偏 | 擦肩直通及时 45→48，误报 10→20。1,152 对首触头部的几何中 409 对可同输入改变碰撞 | [肩部取舍](pretouch/walk/sweep/SHOULDERS.md) · [相同观测](pretouch/walk/sweep/POSITION.md)。额外头偏信号仅为模拟 |
 | 2026-12-30 | 预触 2 第二轮 `d55e2542` | EXPLORE 合成，单胸 8×8 +6°，实时六轴，自估速度，分时曝光。1,536 对几何各三档晃动。额头复用前 3,060 对条件 | 主条件 4,608 正 / 4,608 负，纯点→liveD 及时 3889→3917，误报 1178→911，无关联 189→180 | [第二轮复核](pretouch/walk/sweep/RESULTS.md)。误报减少，及时提升仍不确定，未实测 |
 | 2026-12-30 | 预触 2 第一轮 `e21b4280` | EXPLORE 合成，单胸 8×8，各层、连片和姿态对照，已知基体轨迹。96 对几何各 72 条件 | 6,912 正 / 6,912 负，纯点→D 及时 5764→5880，误报 1947→1406，无关联 73→35 | [第一轮复核](pretouch/walk/sweep/ROUND1-RESULTS.md)。转向隐藏人体运动，按交付时刻复核 |

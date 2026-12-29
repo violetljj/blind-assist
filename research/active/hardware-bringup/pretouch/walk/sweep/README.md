@@ -1,6 +1,6 @@
 # 单颗 8×8 的快速判定与占据辅助
 
-[看结论](RESULTS.md) · [第二轮方案](ROUND2.md) · [第一轮复核](ROUND1-RESULTS.md) · [开发迭代](ITERATIONS.md) · [同一观测的相反结果](POSITION.md) · [擦肩对照](SHOULDERS.md) · [计算和证据](RECEIPTS.md)
+[看结论](RESULTS.md) · [第二轮方案](ROUND2.md) · [第一轮复核](ROUND1-RESULTS.md) · [开发迭代](ITERATIONS.md) · [同一观测的相反结果](POSITION.md) · [擦肩对照](SHOULDERS.md) · [平板偏摆](FIXTURE.md) · [计算和证据](RECEIPTS.md)
 
 用一颗测距器和同挂点六轴做上半身碰撞预警的无界面实验。可单条输入、常驻 JSONL、共用物理流批量对比、查任一反例、脱离仿真器逐帧运行。Node 标准库，验证环境 v24.24.0。以下从仓库根用 PowerShell 7 执行。无需打开设备或连接网络。
 
@@ -45,7 +45,8 @@ $lines | node "$s/feed.mjs"
 ~~~
 
 - `frame.t` 是整帧最后曝光结束的时间，外层 `t` 是当前交付时钟。单位为秒，`delay` 单独用毫秒。距离使用行优先、左上开始的 64 格**光轴深度 cm**，无效值填 0。角度为曝光结束时估计的 pitch、yaw、roll，单位度，坐标约定见 [IMU](IMU.md)。传感器若输出斜距或不同分区顺序，需先按实测标定转换。此接口不把厂商原始数据自动当成上述输入。
-- `timing` 选择 `sync` 用本研究假定的四槽、`mid` 用整帧中点、`end` 用帧末。安装位置可填 `chest` 或 `forehead`，身高以 cm 表示。处理器自己估速，无需人体真值。每条路线重新发 `start`，不跨路线保留旧点。
+- `timing` 选择 `sync` 用本研究假定的四槽、`mid` 用整帧中点、`end` 用帧末。安装位置可填 `chest` 或 `forehead`，身高以 cm 表示。处理器自己估速，无需人体真值。每条路线重新发 `start`，不跨路线保留旧点。如果启动失败，重新发正确的 `start` 后才能继续。
+- 可选的 `start.board` 在静止时做[角度校准](FIXTURE.md)。传 `pitch`、`yaw`、`roll` 三个初始惯性角，`depths` 依次装五张各 64 格的参考板深度，`weight` 从 0、0.5、1 选一项。成功时额外返回 `alignment`，包含俯仰和偏航改变量（度）及平面拟合均方根误差（cm）。后续逐帧照常传未做此修正的角度。拟合失败会拒绝启动。权重 0 仍修正俯仰，不用板应省略整个 board。
 - `policy` 默认 R。传入 `$root` 可用 `liveD`、`armD`，或需要模拟净计数 `frame.signal` 的 `regionalQ`。脉冲输出为可选项，详见[计时试验](PULSES.md)。每条返回 `health`（启动、收到有效帧、空帧、断流）、估速、数据年龄、报警值、触发通道。断流或无触发均不能推断前方畅通，左右强度也不提供绕行指令。
 - ES module 直接用 [wearable.mjs](wearable.mjs) 的 `wearable(calibration,model,options)(now,packet)`，逐条调用时要保存工厂返回的同一个函数。需要先发快通道时传 `options.publish(answer,lane)`，同一时钟最多一次。若分开计算，[online.mjs](online.mjs) 的 `pointLane.begin` 有输出就立即发布，慢路完成后把带时戳的结果交给 `receive`，每个 tick 以 `finish` 结束。无权反复发布同一直接请求。模拟输入回归见 [feed-check.mjs](feed-check.mjs)。
 
@@ -55,7 +56,7 @@ $lines | node "$s/feed.mjs"
 # 当前证据只读校验
 node "$s/verify.mjs" $root | ConvertFrom-Json | Select-Object trials,scores,excluded
 node "$s/feed-check.mjs" $root field 48
-node "$s/bench.mjs" $root 5
+node "$s/bench.mjs" $root 7
 node --test "$s/*.test.mjs"
 
 # 查看计划。去掉 --plan 才开始写新目录

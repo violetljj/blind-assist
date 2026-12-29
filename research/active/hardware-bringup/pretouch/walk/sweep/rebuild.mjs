@@ -41,6 +41,7 @@ export function steps(path='main',jobs=6){
     stage('stress','contest dispatch retime',100);
     stage('head','deploy travel hints',33);
     stage('shoulder','arm repeat');
+    write('results/field/feed-fixture.json','feed-check','field','fixture');
     for(const key of ['inputs','forehead','mounts','optics','layers','fast','arm','glanceAtArm','fixture'])
       write('results/contrast-'+key+'.json','report',key);
     for(const tag of ['anatomy','invisible','feed-check'])write('results/head/'+tag+'.json',tag,'head');

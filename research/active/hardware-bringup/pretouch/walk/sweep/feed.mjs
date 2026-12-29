@@ -18,7 +18,11 @@ export function session(root){
   let tick=null,lane=null,emit=null;
   return request=>{
     if(!request||typeof request!=='object'||Array.isArray(request))throw Error('Expected an object');
-    if(request.start){
+    if(Object.hasOwn(request,'start')){
+      // A rejected new route must not silently keep the previous route live.
+      tick=null;emit=null;lane=null;
+      if(!request.start||typeof request.start!=='object'||Array.isArray(request.start))
+        throw Error('Invalid start record');
       if(Object.keys(request).some(key=>!['start','policy','pulse'].includes(key)))
         throw Error('Unexpected option');
       const pulse=request.pulse===undefined?null:pulser(request.pulse);
@@ -26,7 +30,7 @@ export function session(root){
       const options={regional:policy==='regionalQ',shoulders:policy==='armD',publish:(_,name)=>{lane=name}};
       tick=wearable(request.start,getFit(root,policy),options);
       emit=pulse;
-      return {policy,ready:true};
+      return {policy,ready:true,...(tick.alignment?{alignment:tick.alignment}:{})};
     }
     if(!tick)throw Error('Send a start record first');
     if(Object.keys(request).some(key=>!['t','frame'].includes(key)))throw Error('Unexpected tick field');

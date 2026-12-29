@@ -86,3 +86,37 @@ test('optional pulse onsets do not modify the underlying raw answer',()=>{
   }
   assert.equal(first,2);
 });
+
+test('a failed route change cannot continue a previous alarm or pulse schedule',()=>{
+  const feed=session();
+  for(const change of [{start:null},{start:config,policy:'other'},{start:{height:72}}]){
+    feed({start:config,pulse:'renew'});
+    feed({t:0});
+    assert.ok(feed({t:.034,frame:packet(0,100)}).pulseSeconds>0);
+    assert.throws(()=>feed(change));
+    assert.throws(()=>feed({t:.051}),/start/);
+  }
+  feed({start:config});
+  assert.equal(feed({t:0}).answer.source,null);
+});
+
+test('optional five-frame board stream rejects bad rest data and reports applied angles',()=>{
+  const depths=Array.from({length:5},()=>Array.from({length:64},(_,i)=>110+.4*(i%8-3.5)));
+  const board={pitch:1,yaw:0,roll:0,depths,weight:.5};
+  const feed=session(),start=b=>feed({start:{...config,board:b}});
+  assert.throws(()=>start({...board,depths:depths.slice(1)}),/five board/);
+  assert.throws(()=>start({...board,depths:depths.map(d=>d.map(()=>0))}),/fit rejected/);
+  assert.throws(()=>start({...board,weight:.2}),/weight/);
+  assert.throws(()=>start({...board,actual:3}));
+  const full=start({...board,weight:1}).alignment;
+  const half=start(board).alignment;
+  assert.ok(Math.abs(half.yaw)>.1);
+  assert.equal(half.yaw*2,full.yaw);
+  assert.equal(half.pitch,full.pitch);
+  const input=receiver({...config,board});
+  input.tick(0);
+  const v=input.tick(.034,packet(0)).f.views[0];
+  assert.equal(v.pitch,6+half.pitch);
+  assert.equal(v.yaw,half.yaw);
+  assert.equal(feed({start:config}).alignment,undefined);
+});

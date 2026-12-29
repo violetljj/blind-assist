@@ -7,6 +7,7 @@ import {deskew} from './condition.mjs';
 import {profiles} from './acquisition.mjs';
 import {project} from './optical.mjs';
 import {predictor} from './online.mjs';
+import {planeBias} from './panel.mjs';
 
 const EPS=1e-8;
 const allowed=['t','pitch','yaw','roll','depth','signal'];
@@ -24,8 +25,25 @@ function validate(raw,signal){
   }
 }
 
+// A stationary, pre-route board measurement. Use only five arrays of depth
+// and the corresponding IMU orientation, never a plane normal from the simulator.
+export function fitBoard(board){
+  if(!board||Object.keys(board).some(k=>!['pitch','yaw','roll','depths','weight'].includes(k))||
+      !Array.isArray(board.depths)||board.depths.length!==5||![0,.5,1].includes(board.weight))
+    throw Error('Expected five board frames and yaw weight 0, 0.5 or 1');
+  const {pitch,yaw,roll,depths,weight}=board;
+  const frames=Array.from(depths,depth=>{
+    const packet={t:0,pitch,yaw,roll,depth};
+    validate(packet,false);
+    return packet;
+  });
+  const fix=planeBias(frames,{pitch,yaw,roll});
+  if(!fix)throw Error('Board fit rejected');
+  return Object.freeze({pitch:fix.pitch,yaw:fix.yaw*weight,rms:fix.rms});
+}
+
 export function receiver(options={}){
-  if(Object.keys(options).some(k=>!['height','mount','delay','signal','timing'].includes(k)))
+  if(Object.keys(options).some(k=>!['height','mount','delay','signal','timing','board'].includes(k)))
     throw Error('Unexpected configuration field');
   const {height,mount='chest',delay=33,signal=false,timing='sync'}=options;
   const head=mount==='forehead';
@@ -33,6 +51,7 @@ export function receiver(options={}){
      !Number.isInteger(delay)||delay<0||delay>500||typeof signal!=='boolean'||
      !['sync','mid','end'].includes(timing))throw Error('Invalid wearable calibration');
   const cfg=Object.freeze({height,mount,delay,speed:120,res:8,fov:45,pitch:head?-8:6,hold:850});
+  const alignment=options.board===undefined?null:fitBoard(options.board);
   const rate=closingSpeed(),history=[];
   let prior=null,s=0,speed=cfg.speed,before=null;
 
@@ -51,7 +70,9 @@ export function receiver(options={}){
     while(history.length>1&&history[1].t<now-.6)history.shift();
     let f=null;
     if(packet!==null){
-      const {t,roll,pitch,yaw}=packet;
+      const {t,roll}=packet;
+      const pitch=alignment?packet.pitch+alignment.pitch:packet.pitch;
+      const yaw=alignment?packet.yaw+alignment.yaw:packet.yaw;
       const a=history.findLast(o=>o.t<=t);
       const origin=a.t===t?a.s:a.s+(t-a.t)*a.speed;
       const raw=project(packet,{pitch,yaw,roll,s:origin+16,y:height-(head?10:41),x:0});
@@ -71,14 +92,15 @@ export function receiver(options={}){
     const health=overdue?'gap':!prior?'starting':prior.points.length?'receiving':'empty';
     return {p,f,speed,health,age};
   }
-  return {cfg,tick};
+  return {cfg,tick,alignment};
 }
 
 export function wearable(calibration,model=null,options={}){
   const input=receiver({...calibration,signal:!!model?.quality});
   const decide=predictor(input.cfg,model,options);
-  return (now,packet=null)=>{
+  const tick=(now,packet=null)=>{
     const {p,f,speed,health,age}=input.tick(now,packet);
     return {t:now,speed,health,age,answer:decide(p,f)};
   };
+  return Object.assign(tick,{alignment:input.alignment});
 }
