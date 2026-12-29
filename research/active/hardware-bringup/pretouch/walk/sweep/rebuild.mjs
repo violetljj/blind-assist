@@ -44,6 +44,10 @@ export function steps(path='main',jobs=6){
     for(const key of ['inputs','forehead','mounts','optics','layers','fast','arm','glanceAtArm'])
       write('results/contrast-'+key+'.json','report',key);
     for(const tag of ['anatomy','invisible','feed-check'])write('results/head/'+tag+'.json',tag,'head');
+    for(const stage of ['field','head'])
+      write('results/'+stage+'/hints/changes.json','paired',stage,'hints');
+    for(const stage of ['field','shoulder'])
+      write('results/'+stage+'/pulse-study-bounds.json','pulse-study',stage);
   }
   write('audit-'+path+'.json','verify');
   return tasks;

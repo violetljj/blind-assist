@@ -3,6 +3,7 @@ import {createInterface} from 'node:readline';
 import {wearable} from './wearable.mjs';
 import {expected} from './choices.mjs';
 import {context} from './run.mjs';
+import {pulser,width} from './pulses.mjs';
 
 function getFit(root,policy){
   if(policy==='R')return null;
@@ -14,20 +15,25 @@ function getFit(root,policy){
 }
 
 export function session(root){
-  let tick=null,lane=null;
+  let tick=null,lane=null,emit=null;
   return request=>{
     if(!request||typeof request!=='object'||Array.isArray(request))throw Error('Expected an object');
     if(request.start){
-      if(Object.keys(request).some(key=>!['start','policy'].includes(key)))throw Error('Unexpected option');
+      if(Object.keys(request).some(key=>!['start','policy','pulse'].includes(key)))
+        throw Error('Unexpected option');
+      const pulse=request.pulse===undefined?null:pulser(request.pulse);
       const policy=request.policy??'R';
       const options={regional:policy==='regionalQ',shoulders:policy==='armD',publish:(_,name)=>{lane=name}};
       tick=wearable(request.start,getFit(root,policy),options);
+      emit=pulse;
       return {policy,ready:true};
     }
     if(!tick)throw Error('Send a start record first');
     if(Object.keys(request).some(key=>!['t','frame'].includes(key)))throw Error('Unexpected tick field');
     lane=null;
-    return {...tick(request.t,request.frame),lane};
+    const result=tick(request.t,request.frame);
+    if(emit)result.pulseSeconds=emit(request.t,result.answer).source?width:0;
+    return {...result,lane};
   };
 }
 

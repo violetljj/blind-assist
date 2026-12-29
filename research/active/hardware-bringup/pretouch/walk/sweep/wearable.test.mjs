@@ -69,3 +69,20 @@ test('one sensor-facing stream exactly reproduces the masked input through a fra
     assert.ok(obs.ticks.every(t=>!t.p.x&&!t.p.lean&&!t.p.duck));
   }
 });
+
+test('optional pulse onsets do not modify the underlying raw answer',()=>{
+  const plain=session(),pulse=session();
+  pulse({start:config,pulse:'renew'});
+  plain({start:config});
+  let first;
+  for(let i=0;i<16;i++){
+    const req={t:i/60,frame:i%4===2?packet((i-2)/60,105):null};
+    const {pulseSeconds,...output}=pulse(req);
+    assert.deepEqual(output,plain(req));
+    if(pulseSeconds){
+      first??=i;
+      assert.equal(pulseSeconds,5/60);
+    }
+  }
+  assert.equal(first,2);
+});
