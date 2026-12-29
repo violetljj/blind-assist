@@ -1,0 +1,25 @@
+// Carrier rate never rises above the 8x8 baseline. Gain is a simulated
+// effective signal scale (no change to the real emitter).
+export const channels=Object.freeze({near:.0373,far:.1171,reference:1});
+export const settings={
+  base:{weak:true},short:{exposure:5},fill:{exposure:15},rise:{pitch:14},
+  equal:{exposure:18,hz:10},ten:{exposure:22,hz:10},six:{exposure:30,hz:6},
+  max:{exposure:38,hz:6},tall:{hz:10,exposure:22,pitch:14},
+  lift:{hz:6,exposure:38,pitch:14},
+  rigid:{mount:'rigid',pitch:-8},head:{mount:'forehead',pitch:-8},
+  brow:{mount:'forehead',pitch:0},dip:{mount:'forehead',pitch:-16},
+  dense:{sub:16}
+};
+export function optics(key){
+  const [channel,mode,flag,...rest]=key.split('.');
+  if(!Object.hasOwn(channels,channel)||!Object.hasOwn(settings,mode)||
+     flag!==undefined&&flag!=='weak'||rest.length)throw Error('Unknown acquisition key '+key);
+  return {...settings[mode],gain:channels[channel],...(flag?{weak:true}:{})};
+}
+export const groups={all:['rod','mix','edge','quiet'],rod:['rod'],head:['mix','edge'],
+  common:['rod','mix','quiet'],guard:['rod','quiet']};
+export function identify(key){
+  const [batch,scope,...parts]=key.split('-');
+  if(!Object.hasOwn(groups,scope)||parts.length!==1)throw Error('Bad study key');
+  return {batch,scope,groups:groups[scope],opt:optics(parts[0])};
+}
