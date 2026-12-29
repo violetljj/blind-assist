@@ -1,13 +1,17 @@
 // Offline judge. Only the measured stream and an optional measured head
 // channel cross into headReader. No metadata is included in these packets.
-import {course} from '../sweep/stream.mjs';
+import {course,assignWire} from './wires.mjs';
 import {worldPolicies} from '../sweep/blind-body.mjs';
 import {score} from '../occupancy/harness.mjs';
 import {reader,chooseDepth,headReader,baseline} from './flow.mjs';
 import {positions,separated,supplement,guards} from './supplement.mjs';
 
 const EPS=1e-8;
+function attribute(obs){
+  return obs.scene.group==='wire'?assignWire:undefined;
+}
 function matches(q,boxes){
+  if(boxes[0]?.segment)return assignWire(q,boxes)==='target';
   let found=false;
   for(const b of boxes){
     const dx=Math.max(0,Math.abs(q[0]-b.x)-b.w/2);
@@ -68,15 +72,15 @@ export function assess(obs,model,groups,trace){
       };
     }
   }
-  return Object.fromEntries(score(obs,worldPolicies(obs,rules),trace).map(r=>[r.name,compact(r)]));
+  return Object.fromEntries(score(obs,worldPolicies(obs,rules),trace,attribute(obs)).map(r=>[r.name,compact(r)]));
 }
 
 export function trim(x){
   const {id,group,family,spec}=x.scenes[0];
   const {seed,kind,ambient,gait}=x.unit;
-  const box=spec.scene[0];
+  const box=x.scenes[0].wire??spec.scene[0];
   return {id,group,family,seed,kind,ambient,gait,speed:spec.cfg.speed,
-    rho:box?.rho,h:box?.h};
+    rho:box?.rho,h:box?.segment?2*box.segment.radius:box?.h};
 }
 
 // The original receiver and predictor only ever see their own main view.
@@ -104,7 +108,7 @@ export function protect(obs,record,model,hz,channels,groups,trace){
   for(const {key,cm,variants} of groups){
     let read;
     for(const variant of variants){
-      const label=key?key+'~'+variant:variant;
+      const label=key?key+(variant==='D'?'':'~'+variant):variant;
       const [channel,zone]=variant.split('.');
       if(channel!=='D'&&(!channels.includes(channel)||!Object.hasOwn(guards,zone)))
         throw Error('Invalid extra rule '+variant);
@@ -121,7 +125,7 @@ export function protect(obs,record,model,hz,channels,groups,trace){
       };
     }
   }
-  const alarms=Object.fromEntries(score({...obs,ticks},worldPolicies(obs,rules),trace)
+  const alarms=Object.fromEntries(score({...obs,ticks},worldPolicies(obs,rules),trace,attribute(obs))
     .map(r=>[r.name,compact(r)]));
   return {alarms,points};
 }

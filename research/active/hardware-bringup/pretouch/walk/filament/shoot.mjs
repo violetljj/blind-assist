@@ -1,6 +1,6 @@
 // Acquire once; an algorithm sees only sensor samples after frame close.
 // The true pose, object list and first compatible echo are offline metadata.
-import {course} from '../sweep/stream.mjs';
+import {course} from './wires.mjs';
 import {basis,createOptical} from '../sweep/optical.mjs';
 import {profiles,slotLag} from '../sweep/acquisition.mjs';
 import {inertialTrack,sampleIMU,estimator} from '../sweep/imu.mjs';
@@ -27,11 +27,13 @@ export function rigidOrigin(tilt){
 }
 export function validate(opt={}){
   const {hz=15,pitch=6,mount='chest',gain=1,exposure=12,sub=12,weak=false}=opt;
-  if(Object.keys(opt).some(k=>!['hz','pitch','mount','gain','exposure','sub','weak'].includes(k))||
-    ![6,10,12,15].includes(hz)||![8,12,16].includes(sub)||!['chest','forehead','rigid'].includes(mount)||
+  const order=opt.order??'field';
+  if(Object.keys(opt).some(k=>!['hz','pitch','mount','gain','exposure','sub','weak','order'].includes(k))||
+    !['field','bands'].includes(order)||
+    ![6,10,12,15].includes(hz)||![8,12,16,24,32,48].includes(sub)||!['chest','forehead','rigid'].includes(mount)||
     !Number.isFinite(pitch)||Math.abs(pitch)>24||![true,false,'tile'].includes(weak)||!(gain>0&&gain<=1)||
     !Number.isInteger(exposure)||exposure<2||4*exposure+3>=1000/hz)throw Error('Bad optical profile');
-  return {hz,pitch,mount,gain,exposure,sub,weak,slots:profiles.field.slots};
+  return {hz,pitch,mount,gain,exposure,sub,weak,slots:profiles[order].slots};
 }
 export const standard=Object.freeze({pitch:6,hz:15,exposure:12});
 function rig(track,u,opt){

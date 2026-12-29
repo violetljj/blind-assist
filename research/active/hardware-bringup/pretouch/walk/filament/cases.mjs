@@ -4,6 +4,7 @@ import {prepare} from '../engine.mjs';
 import {logPath} from '../run.mjs';
 import {randomPairs} from '../sweep/random.mjs';
 import {random,kinds} from './gait.mjs';
+import {wires} from './wires.mjs';
 
 export const batches={
   pilot:[761951,288,192,144,96],
@@ -83,6 +84,10 @@ function quiet(i,r){
 }
 
 export function cases(batch,groups=['rod','mix','edge','quiet']){
+  if(groups.includes('wire')){
+    if(batch!=='main'||groups.length!==1)throw Error('Wires are a separate control');
+    return wires();
+  }
   const plan=batches[batch];
   if(!plan)throw Error('Bad batch');
   const [seed,n,m,k,q]=plan;

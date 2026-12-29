@@ -1,7 +1,7 @@
 // A second, fixed compact-histogram envelope. The resolution, addressing
 // and bandwidth are explicit; this is not an emulation of CH bin scaling.
 import {createOptical} from '../sweep/optical.mjs';
-import {weakReader} from './weak.mjs';
+import {weakReader,band,compactSize} from './weak.mjs';
 
 export const tiles=Object.freeze({left:1,top:1,cols:6,rows:4,start:6,bins:48});
 const {left,top,cols,rows,start,bins}=tiles;
@@ -22,8 +22,9 @@ export function extraChannel(cfg,objects){
   return (camera,index,samples)=>{
     const raw=sensor(camera,index,samples);
     raw.weak=read(raw.t,raw.depth,bins,bg);
-    // Preserve counts only for this second region; outside data cannot be
-    // reused in any variant of the matched accumulator.
+    // Two mutually exclusive acquisition regions stored side by side ONLY
+    // for offline controls. Online paths may use one or the other.
+    raw.band=band(bins,new Uint16Array(compactSize));
     raw.tile=crop(bins);
     raw.ambient=bg;
     return raw;

@@ -1,7 +1,7 @@
 import {isMainThread} from 'node:worker_threads';
 import {join} from 'node:path';
 import {execute,open,hash,json,worker,read} from '../sweep/pool.mjs';
-import {course} from '../sweep/stream.mjs';
+import {course} from './wires.mjs';
 import {expected} from '../sweep/choices.mjs';
 import {playback,assess,trim,protect} from './judge.mjs';
 import {gait} from './gait.mjs';
@@ -10,6 +10,9 @@ import {marker,replayMarkers} from './marker.mjs';
 import {images} from './marker-camera.mjs';
 import {stripe,variants} from './stripe.mjs';
 import {uncertain} from './status.mjs';
+import {stress} from './cnh.mjs';
+import {bandReader} from './weak.mjs';
+import {pixelMarker} from './pixels-camera.mjs';
 import {validate} from './shoot.mjs';
 import {folded,replayFold} from './fold.mjs';
 const EPS=1e-8;
@@ -51,6 +54,12 @@ function offsets(track,u,scope){
     });
     valid.hardDots=harsh;
   }
+  if(scope==='vision'){
+    for(const light of ['room','mixed','backlit']){
+      const stream=pixelMarker(poses,seed,{...profile,light});
+      valid[light]=stream;out[light]=stream.map(v=>v.cm);
+    }
+  }
   const all={zero:poses.map(()=>0),...out};
   return {out,quality:Object.fromEntries(Object.entries(all).map(([k,v])=>
     [k,offsetQuality(track,v,valid[k])]))};
@@ -82,6 +91,17 @@ export function protocol(tag,opt){
       set.push({key:channel,channel,methods:['D','ratio']});
     if(tag==='bundle')main.offsets='join';
     if(tag==='delay')main.delay=83;
+  }else if(['port','joint','pressure','lag','vision'].includes(tag)){
+    if(opt.weak!=='tile')throw Error('No compact sample');
+    if(['joint','vision'].includes(tag)){
+      if(validate(opt).mount!=='chest')throw Error('Head channel requires chest camera');
+      main.offsets=tag;
+    }
+    main.methods=['D'];
+    main.channels=tag==='pressure'?['window','mild','harsh','star','dimStar']:
+      tag==='port'?['near','window','star','local','sweep']:['window','star'];
+    main.zones=tag==='port'?['centre','within']:['centre'];
+    if(tag==='lag')main.delay=83;
   }else if(tag==='status'){
     if(!opt.weak)throw Error('Missing provisional distances');
     main.methods=['D'];
@@ -109,11 +129,32 @@ export function one(entry,idx,ctx,trace=null){
       raw.focus={provisional:candidates,...read({t,depth,candidates})};
     }
   }else if(design.some(r=>r.channels||variants.includes(r.channel))){
-    const update=stripe(validate(opt));
-    for(const {raw} of record.frames)raw.focus=update(raw);
+    const profile=validate(opt),update=stripe(profile);
+    const extended=design.some(r=>r.channels?.includes('star'));
+    const check=bandReader(profile),radial=bandReader(profile,true),tests=design.some(r=>r.channels?.includes('mild'));
+    const checks={mild:bandReader(profile),harsh:bandReader(profile),dimStar:bandReader(profile,true)};
+    const withStripe=!extended||design.some(r=>r.channels?.includes('local'));
+    for(const {raw} of record.frames){
+      const {depth,t,tile,band,ambient}=raw;
+      const current=raw.focus=withStripe?update({depth,t,tile,ambient}):{};
+      if(!extended)continue;
+      const measured={depth,t,counts:band,ambient};
+      const exact=check(measured);
+      if(exact.length!==raw.weak.window.length||exact.some((v,j)=>v!==raw.weak.window[j]))
+        throw Error('Compact packet drift');
+      current.star=radial(measured);
+      if(tests){
+        for(const kind of ['mild','harsh']){
+          const shifted=stress({depth,t,tile:band,ambient},{kind,seed:u.seed^0x36ac12fd});
+          const mix={depth,t,counts:shifted.tile,ambient:shifted.ambient};
+          current[kind]=checks[kind](mix);
+          if(kind==='harsh')current.dimStar=checks.dimStar(mix);
+        }
+      }
+    }
   }
   let cues;
-  for(const {key,channel,channels,delay=33,methods,offsets:scope} of design){
+  for(const {key,channel,channels,zones,delay=33,methods,offsets:scope} of design){
     const obs=playback(scene,record,opt,{channel,delay,signal:methods.includes('ratio')});
     const groups=[{key:'',methods}];
     if(scope==='fold'||scope==='twin'){
@@ -125,8 +166,9 @@ export function one(entry,idx,ctx,trace=null){
         groups.push({key:id,methods:['D'],cm});
       }
       groups.push({key:'truth',methods:['D'],cm:track.poses.map(p=>p.lean)});
-    }else if(scope){
-      cues??=offsets(course(scene),u,scope);
+    }else if(scope&&(scope!=='vision'||scene.group==='edge')){
+      const installed={...u,offset:u.offset+validate(opt).pitch-6};
+      cues??=offsets(course(scene),installed,scope);
       row.quality=cues.quality;
       for(const [key,cm] of Object.entries(cues.out)){
         const methods=scope==='join'?['D','thin']:['D'];
@@ -136,7 +178,7 @@ export function one(entry,idx,ctx,trace=null){
     const track=trace&&((name,v)=>trace(key,name,v));
     if(channels){
       const list=groups.map(({key,cm})=>({key,cm,variants:['D',...channels.flatMap(c=>
-        (scope?['within']:['centre','within','margin']).map(g=>c+'.'+g))]}));
+        (zones??(scope?['within']:['centre','within','margin'])).map(g=>c+'.'+g))]}));
       const {alarms,points}=protect(obs,record,model,validate(opt).hz,channels,list,track);
       row.hit=obs.hit?.part??null;row.stop=obs.stop;
       row.views[key]={point:obs.point,echo:obs.echo,any:obs.any,alarms,extra:points};
@@ -157,7 +199,8 @@ export function inspect(entry,ctx){
 
 export const files=['scores','flow','judge','shoot','weak','gait','neck','neck-rig','marker','stripe','crop',
   'marker-camera','thin','thin-signal','supplement','fold','status'].map(n=>'../filament/'+n).concat([
-    'stream','acquisition','choices','online','relay','blind-body','body-imu','hints',
+    '../filament/wires','../filament/cnh','../filament/pixels','../filament/pixels-camera',
+    'capsule','stream','acquisition','choices','online','relay','blind-body','body-imu','hints',
     'imu','travel','condition','optical','wearable','ribbon','lanes','edge','surfaces','trees',
     'dispatch','../occupancy/harness','../occupancy/points','../engine','../run','../course',
     '../../model','../../contact']);

@@ -1,5 +1,6 @@
 // Single moving 8×8 dToF. Derived from ../tof.mjs (8cbaaa92); keep v2 immutable.
 // Local optics and independent world-space exposure samples: see OPTICAL.md.
+import {intersect} from './capsule.mjs';
 const C=299792458, H=6.62607015e-34;
 const BIN=.25, BINS=120, SIGMA=.38, PHASES=64, RADIUS=7;
 const CM_PER_BIN=C*1e-7*BIN/2; // round-trip nanoseconds -> one-way centimetres
@@ -79,11 +80,11 @@ for(let z=0;z<ZONES;z++){
   axial[z]=1/Math.hypot(1,cu[z],cv[z]);
 }
 
-// Four finite integration grids, built on demand. Normalise once over the
+// Finite integration grids, built on demand. Normalise once over the
 // entire FoV (not per active slot), retaining the original traversal order.
 const grids=new Map();
 function lattice(sub){
-  if(![4,8,12,16].includes(sub))throw RangeError('sub must be 4, 8, 12 or 16');
+  if(![4,8,12,16,24,32,48].includes(sub))throw RangeError('invalid sub-grid');
   if(grids.has(sub))return grids.get(sub);
   const rays=sub*sub,n=ZONES*rays;
   const u=new Float64Array(n),v=new Float64Array(n);
@@ -153,6 +154,11 @@ function illuminate(hist,camera,dx,dy,ds,group,budget,weight,cos){
   let range=GATE_END,albedoCos=0;
   for(let k=0;k<group.n;k++){
     const b=group.boxes[k];
+    if(b.segment){
+      const hit=intersect(camera,dx,dy,ds,b.segment);
+      if(hit&&hit.t<range){range=hit.t;albedoCos=b.rho*hit.mu}
+      continue;
+    }
     let enter=0,exit=range,normal=0;
     if(Math.abs(ds)<1e-12){if(camera.s<b.s0||camera.s>b.s1)continue}
     else{
@@ -294,7 +300,8 @@ export function createOptical(cfg,objects,observe=null){
   if(!(opportunities>0&&bg>=0&&budget>=0&&Number.isFinite(opportunities+bg+budget)))
     throw RangeError('invalid optical budget');
   const pBg=-Math.expm1(-bg/opportunities);
-  const boxes=objects.map(({x,y,s,w,h,d,rho=.5})=>({
+  const boxes=objects.map(({x,y,s,w,h,d,rho=.5,segment})=>({
+    segment,
     x,y,s,hw:w/2+1e-7,hh:h/2+1e-7,hd:d/2+1e-7, // pad only the broad phase
     x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,s0:s-d/2,s1:s+d/2,rho
   }));

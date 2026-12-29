@@ -13,7 +13,7 @@ const axial=Float64Array.from({length:64},(_,z)=>
   1/Math.hypot(1,((z%8+.5)/4-1)*TAN,(1-((z>>3)+.5)/4)*TAN));
 const grids=new Map();
 function grid(sub=4){
-  if(![4,8,12,16].includes(sub))throw Error('Invalid visibility sub-grid');
+  if(![4,8,12,16,24,32,48].includes(sub))throw Error('Invalid visibility sub-grid');
   if(!grids.has(sub)){
     const size=8*sub;
     const zone=Uint8Array.from({length:size},(_,i)=>Math.floor(i/sub));

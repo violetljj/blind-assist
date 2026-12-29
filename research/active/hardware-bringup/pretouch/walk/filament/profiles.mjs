@@ -14,7 +14,12 @@ export const settings={
   up:{pitch:18,exposure:38,hz:6},high:{pitch:18,exposure:22,hz:10},
   lean:{pitch:12,exposure:30,hz:6},track:{pitch:-8,mount:'forehead',exposure:22,hz:10},
   lock:{pitch:-8,mount:'forehead',exposure:38,hz:6},
-  refine:{pitch:14,exposure:38,hz:6,sub:16}
+  refine:{pitch:14,exposure:38,hz:6,sub:16},
+  match:{pitch:10,exposure:18,hz:10},audit:{pitch:10,exposure:22,hz:10,sub:32},
+  bands:{pitch:10,exposure:22,hz:10,order:'bands'},
+  flood:{pitch:10,exposure:22,hz:10,sub:48},
+  gold:{pitch:6,exposure:12,hz:15,sub:32},
+  fix:{pitch:10,exposure:12,hz:15}
 };
 export function optics(key){
   const [channel,mode,flag,...rest]=key.split('.');
@@ -23,7 +28,7 @@ export function optics(key){
   return {...settings[mode],gain:channels[channel],...(flag?{weak:flag==='tile'?'tile':true}:{})};
 }
 export const groups={all:['rod','mix','edge','quiet'],rod:['rod'],head:['mix','edge'],
-  common:['rod','mix','quiet'],guard:['rod','quiet']};
+  common:['rod','mix','quiet'],guard:['rod','quiet'],wire:['wire']};
 export function identify(key){
   const [batch,scope,...parts]=key.split('-');
   if(!Object.hasOwn(groups,scope)||parts.length!==1)throw Error('Bad study key');

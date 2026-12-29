@@ -6,9 +6,9 @@ import {identify} from './profiles.mjs';
 import {shoot} from './shoot.mjs';
 
 export const size=16;
-const local=['capture','profiles','cases','shoot','gait','neck-rig','weak','crop'];
+const local=['capture','profiles','cases','shoot','gait','neck-rig','weak','crop','wires'];
 export const files=[...local.map(n=>'../filament/'+n),'imu','optical','stream','body-imu','visibility',
-  'acquisition','random','../engine','../run','../course','../../model','../../contact'];
+  'acquisition','random','capsule','../engine','../run','../course','../../model','../../contact'];
 
 export function render(entry,opt){
   return {...entry,records:entry.scenes.map(scene=>shoot(scene,entry.unit,opt))};

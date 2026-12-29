@@ -72,7 +72,7 @@ function assign(q,boxes){
 }
 
 // Attribution and timestamps are private to the judge, never fed back.
-export function score(obs,policies,trace){
+export function score(obs,policies,trace,attribute=assign){
   const {unit,scene,boxes,hit,stop,calibration,ticks}=obs;
   const judges=Object.entries(policies).map(([name,start])=>({
     name,receive:start(calibration),first:null,firstId:null,related:null,part:null,
@@ -89,7 +89,7 @@ export function score(obs,policies,trace){
       const active=risk>=THRESHOLD;
       if(active&&(!v.source||v.source.length!==3||!v.source.every(Number.isFinite)
          ||!supported.has(v.captured)))throw Error(j.name+' invalid support at '+p.t);
-      const id=assign(v.source,boxes),matched=hit&&id===hit.id;
+      const id=attribute(v.source,boxes),matched=hit&&id===hit.id;
       j.peak=Math.max(j.peak,risk);
       if(matched&&p.t<=stop-LEAD+EPS)j.earlyPeak=Math.max(j.earlyPeak,risk);
       if(active){
