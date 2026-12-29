@@ -1,0 +1,11 @@
+{
+  "base": { "scene": 0, "motion": "straight", "until": "contact" },
+  "grid": {
+    "cfg.mount": ["chest", "head", "dual"],
+    "cfg.ambient": [0, 100],
+    "edit.o1.rho": [0.02, 0.5],
+    "edit.o1.h": [2, 10],
+    "cfg.seed": [17, 23, 47, 71]
+  },
+  "groupBy": ["cfg.mount", "edit.o1.rho", "edit.o1.h"]
+}
