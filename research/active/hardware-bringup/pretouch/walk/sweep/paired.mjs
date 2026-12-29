@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {open,read} from './pool.mjs';
 
 export const metrics=['timely','fp','both','lost','first','held'];
-function bits(x,y){
+export function bits(x,y){
   if(!x.positive||y.positive||x.id+1!==y.id||x.name!==y.name||x.mode!==y.mode)
     throw Error('Pairing order');
   const t=x.outcome==='timely',f=y.first!==null;

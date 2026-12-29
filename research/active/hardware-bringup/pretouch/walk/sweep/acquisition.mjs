@@ -7,6 +7,8 @@ const forehead=angle=>({sub:12,exposure:12,slots:interlaced,
 export const profiles=Object.freeze({
   headzero:forehead(0),
   headmid:forehead(-8),
+  head:{...forehead(-8),pairs:1020},
+  glance:{...forehead(-8),pairs:60,glance:22},
   headlow:forehead(-16),
   dense:{sub:8,exposure:15},
   fine:{sub:16,exposure:15},
