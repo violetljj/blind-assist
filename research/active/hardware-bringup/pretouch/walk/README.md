@@ -1,5 +1,7 @@
 # 预触 2 · 无界面悬空障碍实验引擎
 
+[分区、走动估边和错角双机：47,616 次回放](triad/RESULTS.md) · [对照设计](triad/PLAN.md) · [单例重放](triad/replay.mjs)
+
 [单胸前、双胸前与双肩的 15 万趟实验](mounts/RESULTS.md) · [配对设计和复跑入口](mounts/PLAN.md)
 
 **先跑脚本，后看异常。** 默认走物理 dToF 路线；不启动 GUI、不读硬件、不访问网络。入口 [cli.mjs](cli.mjs) / [engine.mjs](engine.mjs) / [pretouch.py](pretouch.py)。标准库即可，Node 22+。旧版 [单杆台](../README.md) 保留，两个版本的坐标和结论不能混用。

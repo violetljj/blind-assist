@@ -2,6 +2,7 @@
 
 | Date | Code version | Configuration changes | Metrics (units/denominators) | Conclusion / result link |
 | --- | --- | --- | --- | --- |
+| 2026-12-29 | 预触 2 三问 `5f9b2ffb`，Node v24.24.0 | EXPLORE 合成。4/8/16 方阵、时序估边、错角双机；64 条轨迹分组选角与复核。CPU 12 线程 141.00 s | 47,616 次回放、81,408 条计分。复核每配置 192 正 / 192 负。+6° 单胸固定总预算 8→16：及时 162→167，误报 77→74；同一 8×8 确认→细化有 38 趟由及时变晚 | [三问结果及反例](pretouch/walk/triad/RESULTS.md)。错角减少静默但增加误报；未实测。`artifacts.local/work/pretouch-triad-20261229/` |
 | 2026-12-29 | 预触 2 机位对照 `78b438e4` | EXPLORE 合成。8×8 单胸前 / 双胸前 / 双肩，10 角 × 20 场景 × 5 反射率 × 5 背景 × 10 种子，CPU 12 线程 314.37 s | 150,000 趟。每方案接触和未接触各 25,000；及时 17,249 / 17,447 / 16,342，漏报 997 / 698 / 531，误报 12,805 / 15,487 / 16,013 | [两颗 8×8 放哪里](pretouch/walk/mounts/RESULTS.md)。双肩漏报最少，迟报最多；未标定。`artifacts.local/work/pretouch-mounts-20261229/` |
 | 2026-12-29 | 预触 2 `add6aced`，Node v24.24.0 | EXPLORE 工程；同一首杆，96 个物理 dToF 条件，首触停止，串行和 6 线程各 3 次，不改设备或 Android | 每轮 3,072 个送达帧 / 262,144 测区，中位 929.90 → 447.69 ms，6 份结果摘要相同；64 趟及时、32 趟迟报；#2 追溯到第 12 区，网页与引擎 120 格一致 | [结果与边界](pretouch/walk/RESULTS.md)。无实机标定，非真实预警效果。`artifacts.local/work/pretouch-walk-20261229/` |
 | 2026-12-29 | `pretouch-1.0` / `9e4eafbf` | EXPLORE，合成几何。固定宽框、静态轮廓、额外头位共用胸前深度；同目标头位，配对保持偏移与临近才偏头。仅本机，不改 Android | 480 对、960 趟。每组接触 180 趟、未接触 300 趟。静态轮廓两组各 152 趟及时、22 趟误报；加头位两组分别 180 / 153 趟及时，17 / 31 趟误报。及时线为首报提前 0.80 s | [预触 · 结果与反例](pretouch/RESULTS.md)。临近动作时 28 趟漏报中 27 趟仅转为迟报；不代表真实佩戴效果。`artifacts.local/work/pretouch-20261229/batch/` |
