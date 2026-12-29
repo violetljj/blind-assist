@@ -23,5 +23,8 @@ export function recipe(name,stage){
   if(name==='mount-pilot'&&stage==='lab'){
     return {...recipe('pose-pilot',stage),view:['imu','yaw','tilt','panel','drift','fused','skew']};
   }
+  if(name==='echo-pilot'&&stage==='twins'){
+    return {...recipe('pose-pilot','lab'),view:'echo'};
+  }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

@@ -18,13 +18,16 @@ function components(frame,quality){
   const pitchWidth=2*Math.tan(v.fov*Math.PI/360)/8;
   if(quality&&!v.signal)throw Error('Signal model requires per-zone net counts');
   let i=0;
-  for(let k=0;k<64;k++)if(v.depth[k]>0){
-    const [x,y,s]=frame.points[i++];
-    // Relative strength proxy removes the nominal inverse square falloff.
-    const range=Math.hypot(x-v.x,y-v.y,s-v.s);
-    const power=quality?v.signal[k]*(range/100)**2:0;
-    nodes[k]={x,y,s,w:pitchWidth*v.depth[k],k,power};
+  function layer(depth,signal,offset){
+    for(let k=0;k<64;k++)if(depth[k]>0){
+      const [x,y,s]=frame.points[i++];
+      const range=Math.hypot(x-v.x,y-v.y,s-v.s);
+      const power=quality?signal[k]*(range/100)**2:0;
+      nodes[k+offset]={x,y,s,w:pitchWidth*depth[k],k,power};
+    }
   }
+  layer(v.depth,quality?v.signal:null,0);
+  if(v.secondary)layer(v.secondary,quality?v.secondarySignal:null,64);
   if(i!==frame.points.length)throw Error('Grid and point count mismatch');
   for(const node of nodes){
     if(!node||node.visited)continue;
@@ -38,9 +41,12 @@ function components(frame,quality){
       start=Math.min(start,a.s);end=Math.max(end,a.s);
       peak=Math.max(peak,a.power);sum+=a.power;
       for(const k of [u===0?-1:a.k-1,u===7?-1:a.k+1,a.k-8,a.k+8]){
-        const q=nodes[k];
-        if(!q||q.visited||Math.abs(q.s-a.s)>BAND||Math.abs(q.s-node.s)>BAND)continue;
-        q.visited=true;q.index=index;set.push(q);
+        if(k<0||k>=64)continue;
+        for(let m=k;m<nodes.length;m+=64){
+          const q=nodes[m];
+          if(!q||q.visited||Math.abs(q.s-a.s)>BAND||Math.abs(q.s-node.s)>BAND)continue;
+          q.visited=true;q.index=index;set.push(q);
+        }
       }
     }
     // Only actual horizontal/vertical pairs. Do not cover the hull or skip
@@ -48,8 +54,11 @@ function components(frame,quality){
     const edges=[];
     const cols=right-left+1,rows=bottom-top+1;
     for(const a of set)for(const k of [a.k%8===7?-1:a.k+1,a.k+8]){
-      const b=nodes[k];
-      if(b&&b.index===index&&Math.abs(a.s-b.s)<=BAND)edges.push([a,b]);
+      if(k<0||k>=64)continue;
+      for(let m=k;m<nodes.length;m+=64){
+        const b=nodes[m];
+        if(b&&b.index===index&&Math.abs(a.s-b.s)<=BAND)edges.push([a,b]);
+      }
     }
     list.push({set,edges,cols,rows,span:end-start,peak,mean:sum/set.length});
   }

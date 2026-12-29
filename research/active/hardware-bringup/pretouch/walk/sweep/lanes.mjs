@@ -34,19 +34,25 @@ function layer(frame,memory,variant){
   if(frame.views.length!==1)throw Error('lanes requires a single camera');
   const v=frame.views[0],cols=v.cols,pts=[],grid=[],pair=[];
   const step=2*Math.tan(v.fov*Math.PI/360)/cols;
-  for(let k=0;k<v.depth.length;k++){
-    if(!(v.depth[k]>0))continue;
-    const [x,y,s]=frame.points[pts.length];
-    const a={x,y,s,w:v.depth[k]*step,k,far:s-v.s,count:0,flank:false};
-    track(a,memory);
-    grid[k]=a;
-    pts.push(a);
+  function store(depth,offset){
+    for(let k=0;k<depth.length;k++){
+      if(!(depth[k]>0))continue;
+      const [x,y,s]=frame.points[pts.length];
+      const a={x,y,s,w:depth[k]*step,k,far:s-v.s,count:0,flank:false};
+      track(a,memory);
+      grid[k+offset]=a;
+      pts.push(a);
+    }
   }
+  store(v.depth,0);
+  if(v.secondary)store(v.secondary,64);
+  if(pts.length!==frame.points.length)throw Error('Bad point order');
   for(const a of pts){
     const k=a.k,i=k%cols;
     const same=b=>b&&Math.abs(b.s-a.s)<=BAND;
-    const left=i>0&&grid[k-1],top=grid[k-cols];
-    const right=i<cols-1&&grid[k+1],down=grid[k+cols];
+    const at=j=>j<0||j>=64?null:!v.secondary||same(grid[j])?grid[j]:grid[j+64];
+    const left=i>0&&at(k-1),top=at(k-cols);
+    const right=i<cols-1&&at(k+1),down=at(k+cols);
     a.wide=!!(same(left)||same(right));
     a.tall=!!(same(top)||same(down));
     for(const b of [left,right,top,down])if(same(b))a.far=Math.max(a.far,b.original);
@@ -54,7 +60,7 @@ function layer(frame,memory,variant){
     if(same(left)){
       // Conditional mode requires 3 consecutive cells in one depth band.
       const third=b=>same(b)&&Math.abs(b.s-left.s)<=BAND;
-      if(variant==='all'||i>1&&third(grid[k-2])||third(right))pair.push([a,left]);
+      if(variant==='all'||i>1&&third(at(k-2))||third(right))pair.push([a,left]);
     }
     if(variant==='all'&&same(top))pair.push([a,top]);
   }
