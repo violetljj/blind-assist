@@ -4,6 +4,7 @@ import {prepare} from '../engine.mjs';
 import {logPath} from '../run.mjs';
 import {createOptical,project} from './optical.mjs';
 import {motion} from './imu.mjs';
+import {slotLag} from './acquisition.mjs';
 
 const EPS=1e-8;
 const cache=new WeakMap();
@@ -33,9 +34,9 @@ function truth(c,p,wear){
   return {t:p.t,x:base.x+dx,y:base.y+dy,s:base.s+ds,pitch,roll,yaw};
 }
 function samples(c,poses,i,wear,cam){
-  if(i===0)return [cam];
-  return [5,3,1].map(k=>{
-    const t=cam.t-c.exposure/1000*k/6;
+  if(i===0)return c.slots?[cam,cam,cam,cam]:[cam];
+  const atEnd=tEnd=>[5,3,1].map(k=>{
+    const t=tEnd-c.exposure/1000*k/6;
     if(t<=0)return truth(c,{...poses[0],t},wear);
     let j=i;
     while(poses[j-1].t>t)j--;
@@ -43,23 +44,26 @@ function samples(c,poses,i,wear,cam){
     const at=name=>a[name]+u*(b[name]-a[name]);
     return truth(c,{t,x:at('x'),s:at('s'),duck:at('duck')},wear);
   });
+  return c.slots?[0,1,2,3].flatMap(j=>atEnd(cam.t-slotLag(j,c.exposure))):atEnd(cam.t);
 }
 
-export function capture(scene,u,dual=false){
+export function capture(scene,u,dual=false,profile){
   const {cfg,poses,boxes}=course(scene);
   const {seed,ambient,rho,kind,offset,wearSeed}=u;
   const objects=boxes.map(o=>o.id==='target'&&rho!=null?{...o,rho}:o);
-  const sensor=createOptical({...cfg,ambient,seed,quality:true,dual},objects);
+  const optics={...cfg,...profile,ambient,seed,quality:true,dual};
+  if(optics.slots&&4*optics.exposure+3>=1000/15)throw Error('Overlapping exposure slots');
+  const sensor=createOptical(optics,objects);
   const wear=motion(kind,wearSeed,offset);
   const frames=[];
   for(let i=0;i<poses.length;i+=4){
     const p=poses[i];
-    if(p.t+cfg.delay/1000>poses.at(-1).t+EPS)break;
+    if(!profile&&p.t+cfg.delay/1000>poses.at(-1).t+EPS)break;
     const actual=truth(cfg,p,wear);
-    const raw=sensor(actual,i/4,samples(cfg,poses,i,wear,actual));
+    const raw=sensor(actual,i/4,samples(optics,poses,i,wear,actual));
     frames.push({raw,actual,imu:wear.read(p.t)});
   }
-  return {unit:u,frames};
+  return profile?{unit:u,frames,profile}:{unit:u,frames};
 }
 
 function extrinsics(mode,where,measured,initial){
@@ -77,8 +81,10 @@ function extrinsics(mode,where,measured,initial){
 // The projection is at exposure close, not at delivery or nominal mid-stride.
 // Future poses never enter the online method; the judge stops at first touch.
 export function replay(scene,record,mode,quality=false){
-  const {poses,calibration,hit,stop,boxes}=course(scene);
+  const {poses,calibration:original,hit,stop,boxes}=course(scene);
   const {frames,unit}=record;
+  const delay=record.delay??record.profile?.delay??original.delay;
+  const calibration=delay===original.delay?original:Object.freeze({...original,delay});
   const ticks=[];
   let i=0;
   for(const p of poses){
@@ -97,6 +103,7 @@ export function replay(scene,record,mode,quality=false){
     }
     ticks.push({p,f});
   }
-  if(i!==frames.length)throw Error('Extra frames after contact');
+  if(i!==frames.length&&((!record.profile&&record.delay===undefined)||
+      frames[i].raw.t+delay/1000<=poses.at(-1).t+EPS))throw Error('Extra frames after contact');
   return {scene,unit:{...unit,mode},ticks,calibration,boxes,hit,stop};
 }

@@ -106,3 +106,67 @@ test('prefix equality includes every delivered sample, excluding a frame still b
   y.record.unit.seed++;
   assert.throws(()=>diagnose(x,y,false),/Unmatched pair/);
 });
+
+test('sub-grid changes which very thin targets are sampled, not the 8×8 cell calibration',()=>{
+  const raw=empty(),s=180,tan=Math.tan(Math.PI/8);
+  for(const sub of [4,8,12,16]){
+    // Upper right corner's outermost sample in both dimensions.
+    const u=tan*(1-1/(8*sub));
+    const box={...wall(s),x:s*u,y:s*u,w:.01,h:.01,d:.01,s:s+.005};
+    raw.depth[7]=s*Math.hypot(1,u,u)/Math.hypot(1,7/8*tan,7/8*tan);
+    assert.equal(tracer([box],{sub})(raw,[origin]),'primary');
+    if(sub!==4)assert.equal(tracer([box])(raw,[origin]),'noRay');
+    assert.equal(tracer([box,wall(8,'near')],{sub})(raw,[origin]),'occluded');
+  }
+  assert.throws(()=>tracer([wall(s)],{sub:7}),/sub-grid/);
+  assert.throws(()=>tracer([wall(s)],{slots:Array(64).fill(4)}),/slots/);
+});
+
+test('slot midpoints interpolate the body, freeze before startup and only illuminate their assigned cells',()=>{
+  const cfg={height:176,exposure:32},poses=Array.from({length:5},(_,i)=>
+    ({t:i/60,x:i*100/60,s:0,duck:0}));
+  const wear={at(t){
+    assert.ok(t>=0,'pre-start poses must be stationary');
+    return {dx:0,dy:0,ds:0,pitch:0,roll:0,yaw:0};
+  }};
+  const slots=Array.from({length:64},(_,z)=>z%4);
+  const profile={sub:8,exposure:15,slots};
+  const startup=exposure({cfg,poses},wear,0,profile);
+  assert.equal(startup.length,12);
+  assert.ok(startup.every(c=>c.t<0&&c.x===0&&c.y===135&&c.s===16));
+  const samples=exposure({cfg,poses},wear,1,profile);
+  assert.equal(samples.length,12);
+  for(const [i,c] of samples.entries()){
+    const slot=Math.floor(i/3),expected=1/15-(3-slot)*.016-[.0125,.0075,.0025][i%3];
+    assert.equal(c.slot,slot);
+    assert.ok(Math.abs(c.t-expected)<1e-12);
+    assert.ok(Math.abs(c.x-100*expected)<1e-10);
+  }
+  // A pin-sized target exists on exactly the middle sub-ray sample in slot 0.
+  const z=36,s=176,u=4.5/32*Math.tan(Math.PI/8);
+  const target={...wall(s),x:samples[1].x+s*u,y:135-s*u,w:.01,h:.01,d:.01,s:16+s+.005};
+  const raw=empty();
+  raw.depth[z]=s*Math.hypot(1,u,u)/Math.hypot(1,Math.tan(Math.PI/8)/8,Math.tan(Math.PI/8)/8);
+  assert.equal(tracer([target],profile)(raw,samples),'primary');
+  const other={...profile,slots:slots.with(z,3)};
+  assert.equal(tracer([target],other)(raw,samples),'noRay');
+  assert.throws(()=>tracer([target],profile)(raw,[origin]),/Missing exposure slot/);
+  const single=exposure({cfg,poses},wear,1,{slots:null,exposure:15});
+  assert.equal(single.length,3);
+  assert.ok(Math.abs(single[1].t-samples[10].t)<1e-12);
+  assert.equal(cfg.exposure,32);
+});
+
+test('profile delay filters existing captures without shifting exposures or editing the path',()=>{
+  const a=item(),b=item(false),path=course(a.scene);
+  const track={...path,hit:{id:'target',t:.8+.174}};
+  const run=delay=>diagnose(a,b,true,track,{sub:12,delay,exposure:12,slots:Array(64).fill(2)});
+  assert.equal(run(0).frames,3);
+  assert.equal(run(100).frames,2);
+  assert.equal(run(101).frames,1);
+  assert.equal(run(180).frames,0);
+  assert.equal(path.cfg.delay,101);
+  assert.equal(path.cfg.exposure,32);
+  assert.deepEqual(diagnose(a,b,true,track),diagnose(a,b,true,track,
+    {sub:4,slots:null,exposure:32,delay:101}));
+});

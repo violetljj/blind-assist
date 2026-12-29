@@ -1,7 +1,7 @@
 // Single moving 8×8 dToF. Derived from ../tof.mjs (8cbaaa92); keep v2 immutable.
 // Local optics and independent world-space exposure samples: see OPTICAL.md.
 const C=299792458, H=6.62607015e-34;
-const BIN=.25, BINS=120, SIGMA=.38, SUB=4, PHASES=64, RADIUS=7;
+const BIN=.25, BINS=120, SIGMA=.38, PHASES=64, RADIUS=7;
 const CM_PER_BIN=C*1e-7*BIN/2; // round-trip nanoseconds -> one-way centimetres
 const DETECTION=5, DARK=.1, NEAR=25, FAR=400;
 const RAD=Math.PI/180;
@@ -10,7 +10,7 @@ const CULL=Math.ceil(GATE_END)+1; // conservative slab incl. rounding margin
 const backgroundAt15ms=12;
 
 // Impulse response integrated over each TDC bin. Pre-tabulate fractional delays
-// for the 16 sub-rays per zone; do not round an ideal depth to the nearest bin.
+// for the sub-rays per zone; do not round an ideal depth to the nearest bin.
 const kernels=Array.from({length:PHASES},(_,phase)=>{
   const pulse=new Float64Array(2*RADIUS+1);
   let total=0;
@@ -71,25 +71,50 @@ export function basis({roll=0,pitch=0,yaw=0}){
   ];
 }
 
-const ZONES=64,RAYS=SUB*SUB,TAN=Math.tan(45*RAD/2);
-const u=new Float64Array(ZONES*RAYS),v=new Float64Array(ZONES*RAYS);
-const cos=new Float64Array(ZONES*RAYS),weight=new Float64Array(ZONES*RAYS);
+const ZONES=64,TAN=Math.tan(45*RAD/2);
+const allZones=Uint8Array.from({length:ZONES},(_,z)=>z);
 const cu=new Float64Array(ZONES),cv=new Float64Array(ZONES),axial=new Float64Array(ZONES);
-// Fixed pinhole slopes and normalised solid angle, in exactly v2 traversal order.
-{
+for(let z=0;z<ZONES;z++){
+  cu[z]=((z%8+.5)/4-1)*TAN;cv[z]=(1-((z>>3)+.5)/4)*TAN;
+  axial[z]=1/Math.hypot(1,cu[z],cv[z]);
+}
+
+// Four finite integration grids, built on demand. Normalise once over the
+// entire FoV (not per active slot), retaining the original traversal order.
+const grids=new Map();
+function lattice(sub){
+  if(![4,8,12,16].includes(sub))throw RangeError('sub must be 4, 8, 12 or 16');
+  if(grids.has(sub))return grids.get(sub);
+  const rays=sub*sub,n=ZONES*rays;
+  const u=new Float64Array(n),v=new Float64Array(n);
+  const cos=new Float64Array(n),weight=new Float64Array(n);
   let total=0,i=0;
   for(let z=0;z<ZONES;z++){
     const col=z%8,row=z>>3;
-    cu[z]=((col+.5)/4-1)*TAN;cv[z]=(1-(row+.5)/4)*TAN;
-    axial[z]=1/Math.hypot(1,cu[z],cv[z]);
-    for(let b=0;b<SUB;b++)for(let a=0;a<SUB;a++,i++){
-      u[i]=((col+(a+.5)/SUB)/4-1)*TAN;
-      v[i]=(1-(row+(b+.5)/SUB)/4)*TAN;
+    for(let b=0;b<sub;b++)for(let a=0;a<sub;a++,i++){
+      u[i]=((col+(a+.5)/sub)/4-1)*TAN;
+      v[i]=(1-(row+(b+.5)/sub)/4)*TAN;
       cos[i]=1/Math.hypot(1,u[i],v[i]);
       weight[i]=cos[i]**3;total+=weight[i];
     }
   }
   for(let i=0;i<weight.length;i++)weight[i]/=total;
+  const grid={rays,u,v,cos,weight};
+  grids.set(sub,grid);
+  return grid;
+}
+
+function schedule(slots){
+  if(slots===undefined)return null;
+  if(!(Array.isArray(slots)||ArrayBuffer.isView(slots))||slots.length!==ZONES)
+    throw RangeError('slots must assign all 64 zones');
+  const order=[[],[],[],[]];
+  for(let z=0;z<ZONES;z++){
+    const k=slots[z];
+    if(!Number.isInteger(k)||k<0||k>3)throw RangeError('slot index must be 0..3');
+    order[k].push(z);
+  }
+  return order;
 }
 
 // Conservative acceleration only: bound the box in camera axes, then its
@@ -124,7 +149,7 @@ function groupBoxes(groups,boxes,c,R,U,F){
 // Only the first opaque surface contributes on a ray, even if too near,
 // too dark or outside the detector gate. Distinct rays can contribute at
 // distinct times in a single zone. Distances here are radial centimetres.
-function illuminate(hist,camera,i,dx,dy,ds,group,budget){
+function illuminate(hist,camera,dx,dy,ds,group,budget,weight,cos){
   let range=GATE_END,albedoCos=0;
   for(let k=0;k<group.n;k++){
     const b=group.boxes[k];
@@ -154,7 +179,7 @@ function illuminate(hist,camera,i,dx,dy,ds,group,budget){
     range=enter;albedoCos=b.rho*normal;
   }
   if(!albedoCos||range<5)return false; // transmit blanking / inside an occluder
-  const mu=budget*weight[i]*cos[i]*albedoCos/((range*.01)**2);
+  const mu=budget*weight*cos*albedoCos/((range*.01)**2);
   const delay=range/CM_PER_BIN,base=Math.floor(delay);
   const pulse=kernels[Math.floor((delay-base)*PHASES)];
   for(let j=0;j<pulse.length;j++){
@@ -255,10 +280,12 @@ function checkOrigin({x,y,s}){
 
 export function createOptical(cfg,objects){
   const {res=8,fov=45,exposure=15,ambient=backgroundAt15ms,power=100,
-    noise=false,keepZones=false,seed=0}=cfg;
+    noise=false,keepZones=false,seed=0,sub=4}=cfg;
   const quality=cfg.quality===true;
   const profile=cfg.dual===true?new Float64Array(BINS):null;
   if(res!==8||fov!==45)throw RangeError('only 8×8, 45° is supported');
+  const {rays,u,v,cos,weight}=lattice(sub);
+  const slots=schedule(cfg.slots);
   const bg=(ambient+DARK)*exposure/15;
   const photons=.002*(power/100)*(exposure*.001)*940e-9/(H*C);
   const budget=photons*.024*(.0008**2)/4;
@@ -274,25 +301,37 @@ export function createOptical(cfg,objects){
   const groups=Array.from({length:ZONES},(_,z)=>({
     n:0,boxes:[],hist:counts.subarray(z*BINS,(z+1)*BINS)
   }));
+  function integrate(c,energy,active){
+    checkOrigin(c);
+    const [R,U,F]=basis(c);
+    groupBoxes(groups,boxes,c,R,U,F);
+    for(let k=0;k<active.length;k++){
+      const z=active[k],group=groups[z];
+      if(!group.n)continue;
+      for(let i=z*rays;i<(z+1)*rays;i++){
+        const dx=(R[0]*u[i]+U[0]*v[i]+F[0])*cos[i];
+        const dy=(R[1]*u[i]+U[1]*v[i]+F[1])*cos[i];
+        const ds=(R[2]*u[i]+U[2]*v[i]+F[2])*cos[i];
+        if(illuminate(group.hist,c,dx,dy,ds,group,energy,weight[i],cos[i]))lit[z]=1;
+      }
+    }
+  }
   return function sense(camera,index,exposureCameras=[camera]){
+    if(slots&&exposureCameras.length!==4&&exposureCameras.length!==12)
+      throw RangeError('four slots require 4 or 12 cameras, in slot order');
     const samples=exposureCameras.length?exposureCameras:[camera];
-    const n=samples.every(c=>same(c,samples[0]))?1:samples.length;
-    const energy=budget/n;
     counts.fill(0);lit.fill(0);
-    for(let j=0;j<n;j++){
-      const c=samples[j];
-      checkOrigin(c);
-      const [R,U,F]=basis(c);
-      groupBoxes(groups,boxes,c,R,U,F);
-      for(let z=0;z<ZONES;z++){
-        const group=groups[z];
-        if(!group.n)continue;
-        for(let i=z*RAYS;i<(z+1)*RAYS;i++){
-          const dx=(R[0]*u[i]+U[0]*v[i]+F[0])*cos[i];
-          const dy=(R[1]*u[i]+U[1]*v[i]+F[1])*cos[i];
-          const ds=(R[2]*u[i]+U[2]*v[i]+F[2])*cos[i];
-          if(illuminate(group.hist,c,i,dx,dy,ds,group,energy))lit[z]=1;
-        }
+    if(samples.every(c=>same(c,samples[0])))integrate(samples[0],budget,allZones);
+    else if(!slots){
+      for(const c of samples)integrate(c,budget/samples.length,allZones);
+    }else{
+      // Exposure, background and first-hit budget are per slot. Each zone
+      // belongs to exactly one slot and sees only that slot's poses.
+      const per=samples.length/4;
+      for(let k=0;k<4;k++){
+        const first=k*per,c=samples[first];
+        const n=per===1||same(c,samples[first+1])&&same(c,samples[first+2])?1:per;
+        for(let j=0;j<n;j++)integrate(samples[first+j],budget/n,slots[k]);
       }
     }
     const frameSeed=seed^Math.imul(index+1,0x7feb352d);
