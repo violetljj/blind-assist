@@ -1,7 +1,7 @@
 // A coarse search, open development only. The physical fit and tuning
 // geometries are disjoint. Older occupancy examples are never the exam.
 import {panel,attitudes,limited,expected,anchorViews,activePanel,
-  speedViews,wearable} from './choices.mjs';
+  speedViews,wearable,primary,deployViews} from './choices.mjs';
 import {routes,clockRoutes,variants} from './dispatch.mjs';
 
 function parameters(prefix){
@@ -13,11 +13,13 @@ function parameters(prefix){
 }
 const baselines=['p1','vote','lanes','none','all','one'];
 export function recipe(name,stage){
+  if(name==='deploy'&&['field','head'].includes(stage))
+    return wearable(deployViews,stage==='head');
   if(name==='travel'&&['four','headmid','field','head'].includes(stage))
     return wearable(speedViews,stage.startsWith('head'));
   if(name==='anchor'&&['headzero','headmid','headlow','head','glance','field','four'].includes(stage))
     return activePanel(anchorViews);
-  if(['exam','stress','twins'].includes(stage)){
+  if(['exam','stress','twins','field'].includes(stage)){
     if(name==='contest')return panel('standard',true);
     if(name==='wear')return panel(attitudes);
     if(name==='echoes')return panel('returns');
@@ -81,13 +83,13 @@ export function recipe(name,stage){
     return panel(['imu','imu+gain','imu+harsh','bodyPanel:near60/straight',
       'bodyPanel:near60/straight+gain','bodyPanel:near60/straight+harsh']);
   if(name==='dispatch'&&['lab','four','exam','field','stress'].includes(stage)){
-    return {view:stage==='field'||stage==='four'?['body/straight@33+sync']:'standard',
+    return {view:stage==='field'?[primary]:stage==='four'?[anchorViews[0]]:'standard',
       base:['p1'],branches:[
         {name:'db',group:'schedule',config:routes('D'),sha:expected.db},
         {name:'qb',group:'schedule',config:routes('Q'),sha:expected.qb}]};
   }
   if(name==='retime'&&['lab','four','exam','field','stress'].includes(stage)){
-    return {view:stage==='field'||stage==='four'?['body/straight@33+sync']:'standard',
+    return {view:stage==='field'?[primary]:stage==='four'?[anchorViews[0]]:'standard',
       base:['p1'],branches:[
         {name:'db',group:'recheck',config:clockRoutes('D'),sha:expected.db},
         {name:'qb',group:'recheck',config:clockRoutes('Q'),sha:expected.qb}]};
@@ -95,6 +97,11 @@ export function recipe(name,stage){
   if(name==='margins'&&['headmid','four'].includes(stage)){
     return {view:[anchorViews[0],anchorViews[1]],base:['p1'],branches:
       ['db','dm','dmini','qb','qm','qmini'].map(name=>({name,group:'guarded',config:variants(name)}))};
+  }
+  if(name==='layers'&&stage==='field'){
+    return {view:[primary],base:['p1','lanes','none','all','one'],branches:[
+      {name:'db',group:'online',sha:expected.db,config:{
+        liveD:{},noLink:{variant:'none'},allLink:{variant:'all'},oneLayer:{variant:'one'}}}]};
   }
   throw Error('Unknown recipe / dataset combination: '+name+'/'+stage);
 }

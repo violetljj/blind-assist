@@ -208,11 +208,17 @@ function add(map,key,fields,d){
   for(const k of ['sameDepth','sameDepthSignal','sameDualDepth','sameAll'])if(d[k])out[k]++;
 }
 
-export function visibility(root,stage='lab'){
+export function visibility(root,stage='lab',ms){
   if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(stage))throw Error('Expected a record stage');
   const dir=join(root,'records',stage);
   const {manifest,run}=open(dir),{meta}=manifest,dual=!!meta.dual;
-  const profile=meta.profile??{};
+  let profile=meta.profile??{};
+  if(ms!==undefined){
+    const delay=Number(ms);
+    if(!Number.isInteger(delay)||delay<(meta.profile?0:100)||delay>500)
+      throw Error('Invalid or unrecorded delay');
+    profile={...profile,delay};
+  }
   if(meta.stage!==stage||run.count!==manifest.count)throw Error('Inconsistent record plan');
   const all=new Map(),kinds=new Map(),families=new Map(),rows=new Map();
   let pending=null,previous=null,track;
@@ -230,7 +236,8 @@ export function visibility(root,stage='lab'){
   }
   const total=all.get('total');
   if(pending||!total||total.n*2!==meta.trials)throw Error('Incomplete pairs');
-  return {stage,digest:run.digest,dual,...(meta.profile?{profile}:{}),lead:LEAD,toleranceCm:TOL,total,
+  return {stage,digest:run.digest,dual,...(meta.profile||ms!==undefined?{profile}:{}),
+    lead:LEAD,toleranceCm:TOL,total,
     byKind:[...kinds.values()],byFamily:[...families.values()],rows:[...rows.values()]};
 }
 if(import.meta.main)console.log(JSON.stringify(visibility(...process.argv.slice(2)),null,1));

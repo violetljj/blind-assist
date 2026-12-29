@@ -70,7 +70,7 @@ export function pointLane(cfg,params){
 
 export function spatialLane(cfg,model,params){
   if(!model)throw Error('A fitted model is required');
-  const observe=tracker(cfg,model);
+  const observe=tracker(cfg,model,params.variant);
   const aux={...params,bypass:false};
   return (p,f)=>{
     const state=observe(p,f);
@@ -83,9 +83,9 @@ export function spatialLane(cfg,model,params){
 
 // Standalone low-latency version. Use the factories directly to put the
 // spatial lane on a separate worker; point processing does not require it.
-export function predictor(cfg,model=null,{regional=false,publish=null}={}){
+export function predictor(cfg,model=null,{regional=false,publish=null,variant='full'}={}){
   if(!model)return relay(cfg,null,RULE,publish);
-  const params=setting(cfg,model.quality,regional);
+  const params={...setting(cfg,model.quality,regional),variant};
   const front=pointLane(cfg,params),slow=spatialLane(cfg,model,params);
   return (p,f)=>{
     const direct=front.begin(p,f);

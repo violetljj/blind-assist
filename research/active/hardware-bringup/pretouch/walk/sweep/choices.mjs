@@ -48,6 +48,18 @@ export function activePanel(view){
 export const speedViews=['','+nominal','+brisk','+flow','+buffer']
   .map(v=>'body/straight@33+sync'+v);
 
+// Unknown body offsets, contaminated IMU and depth-derived closing speed.
+// Modes other than the first are diagnostic controls, not a menu to tune on.
+export const primary='body/straight@33+sync+buffer';
+export const deployViews=[
+  primary,'fixed/straight@33+sync+buffer','body/straight+sync+buffer',
+  'body/straight@33+buffer','body/straight@33+mid+buffer',
+  'bodyPanel/straight@33+sync+buffer','bodyGuard/straight@33+sync+buffer',
+  'bodySkew/straight@33+sync+buffer','body:near60/straight@33+sync+buffer',
+  'bodyPanel:near60/straight@33+sync+buffer','bodyGuard:near60/straight@33+sync+buffer',
+  primary+'+gain'
+];
+
 export function wearable(view,head=false){
   const depth={liveD:{}},strength={liveQ:{},regionalQ:{regional:true}};
   if(head)depth.regionalD={regional:true};
