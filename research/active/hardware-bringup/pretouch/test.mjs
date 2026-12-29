@@ -5,6 +5,7 @@ import {sweep,contacts} from './contact.mjs';
 import {makeCamera} from './observe.mjs';
 import {run,latest,suite,aggregate} from './lab.mjs';
 import {policy} from './predict.mjs';
+import {forkExample} from './fork.mjs';
 const near=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<=tol,a+' differs from '+b);
 
 test('continuous contact: thin plane, grazing, corner, stationary and embedded',()=>{
@@ -98,6 +99,17 @@ test('late motion changes neither contact nor any A/B output, including under no
     }
     if(sensor==='fine')assert.equal(b.results.C.outcome,'late');
   }
+});
+
+test('fork: identical delivered history through deadline, different futures',()=>{
+  const {straight,drift,at,move,count}=forkExample();
+  assert.equal(straight.hit,null);
+  assert.equal(drift.hit.part,'head');
+  near(drift.hit.time-at,.8);near(move-at,.22);assert.equal(count,19);
+  assert.deepEqual(straight.frames.slice(0,count),drift.frames.slice(0,count));
+  assert.ok(straight.frames.every((f,i)=>f.pose===drift.frames[i].pose||f.time>move));
+  assert.equal(straight.results.A.outcome,'false');
+  assert.equal(drift.results.C.outcome,'late');
 });
 
 test('replay is deterministic and configuration is bounded',()=>{

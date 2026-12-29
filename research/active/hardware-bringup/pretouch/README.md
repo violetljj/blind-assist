@@ -2,7 +2,11 @@
 
 这是一个几何试验台，不需要假人、手机或传感器。目标是区分“看见障碍”“预测接触”和“实际相交”，不是证明设备能保护人。浏览器与命令行都调用同一个 [lab.mjs](lab.mjs)。
 
+[首轮 480 对结果与反例](RESULTS.md) · [实验总账](../RUNS.md)
+
 ## 怎么试
+
+打开生成的 `PreTouch.html`，推荐先选上方的 **「两种未来」**。在冻结画面中做一次提醒决定，看看同样的输入后来为什么会有不同的结果。选择不改变轨迹，也不采集数据。点击 #328 或 #330 回放可从冻结时刻继续。
 
 在离线页面上选「偏头碰杆」，对比「头居中」和「右移 8 cm」。胸前视野不变，右下小窗可切 A/B/C 预测截面。再试「临近才偏头」「退回深檐下」。播放会在第一次接触时暂停；可拖动时间轴或点按预警带复查。批量对照中，每趟可单独复现。导出回放可交换、复核或重新载入；它包含参数、逐帧点、额外头位观测、输出和接触记录，重新载入只使用配置和光标，绝不把真值作为输入。
 
@@ -15,6 +19,7 @@ New-Item -ItemType Directory -Path $work | Out-Null
 $env:TEMP = $work; $env:TMP = $work; $env:NPM_CONFIG_CACHE = Join-Path $work 'npm-cache'
 node --test "$app/test.mjs"
 node "$app/cli.mjs" batch "$work/batch"
+node "$app/audit.mjs" "$work/batch/trials.jsonl"
 npm install --prefix "$work/deps" --ignore-scripts --no-fund --no-audit --save-exact three@0.180.0 esbuild@0.25.11
 node "$app/build.mjs" $work
 # 结果在 $work/PreTouch.html。单个场景可改任意参数或直接传入浏览器导出的 JSON。

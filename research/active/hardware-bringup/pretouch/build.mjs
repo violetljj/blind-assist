@@ -1,0 +1,24 @@
+// Offline bundle. Keep npm payloads and outputs outside the source tree.
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve,dirname,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+const source=dirname(fileURLToPath(import.meta.url));
+const work=resolve(process.argv[2]||'artifacts.local/work/pretouch-build');
+const deps=join(work,'deps','node_modules');
+const req=createRequire(import.meta.url);
+const esbuild=req(join(deps,'esbuild'));
+const three=req(join(deps,'three/package.json'));
+if(esbuild.version!=='0.25.11'||three.version!=='0.180.0')throw Error('Use the pinned packages in README.md');
+const result=await esbuild.build({entryPoints:[join(source,'ui.mjs')],nodePaths:[deps],
+  platform:'browser',format:'iife',bundle:true,target:'es2022',minify:true,legalComments:'inline',write:false});
+const css=readFileSync(join(source,'style.css'),'utf8');
+const license=readFileSync(join(deps,'three/LICENSE'),'utf8');
+const html=readFileSync(join(source,'index.html'),'utf8')
+  .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+css+'</style>')
+  .replace('<script type="module" src="./ui.mjs"></script>',()=>
+    '<!-- Bundled three.js and OrbitControls\n'+license+'-->\n<script>'+result.outputFiles[0].text+'</script>');
+mkdirSync(work,{recursive:true});
+const file=join(work,'PreTouch.html');
+writeFileSync(file,html);
+console.log(file);

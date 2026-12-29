@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>预触 · 上半身碰撞试验台</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M6 13 21 5l13 7-15 8zM6 20l13 7 15-8M6 27l13 7 15-8"/><path d="M19 20v14"/></svg><strong>预触</strong><span>PRETOUCH <b>/</b> 01</span></div>
+  <nav><button id="labTab" aria-pressed="true">仿真台</button><button id="forkTab" aria-pressed="false">两种未来</button><button id="suiteTab" aria-pressed="false">批量对照</button></nav>
+  <div class="actions"><button id="load">载入配置</button><input type="file" accept=".json" id="file" hidden><button class="outline" id="export">导出回放 ↓</button></div>
+</header>
+<main>
+<div id="lab">
+  <section class="instrument">
+    <div class="view">
+      <canvas id="scene" aria-label="拖动旋转三维场景，滚轮缩放"></canvas>
+      <div class="viewtop">
+        <div class="readout"><span id="phase"></span><strong id="distance"></strong></div>
+        <div class="viewtools">
+          <div class="modes" id="views">
+            <button data-v="iso" aria-pressed="true">立体</button><button data-v="side">侧面</button><button data-v="front">正面</button><button data-v="top">俯视</button>
+          </div>
+          <button id="cone" aria-pressed="false">视锥</button>
+        </div>
+      </div>
+      <div class="sensor" id="sensorPanel">
+        <div><span>胸前深度</span><b id="dims"></b></div>
+        <canvas id="depth" width="192" height="128" aria-label="虚拟深度采样，黑色表示无回波"></canvas>
+        <div><span id="signal"></span><b id="age"></b></div>
+      </div>
+      <div class="sensor" id="sectionPanel">
+        <div><span>预测截面</span><div class="pick" id="models"><button>A</button><button>B</button><button aria-pressed="true">C</button></div></div>
+        <canvas id="section" width="360" height="248" aria-label="预测轮廓、最新回波与保留的点，从佩戴者向前看"></canvas>
+        <div><span id="sectionNote"></span><b>橙 · 采样</b></div>
+      </div>
+      <div id="poseNow"></div>
+      <div id="fallback" hidden>WebGL 不可用 · 正交截面</div>
+    </div>
+    <div id="forkStrip" class="block" hidden>
+      <div class="eyebrow" id="forkCaption"></div>
+      <div class="sequence">
+        <div><strong>0.00 s</strong>开始前进</div>
+        <div class="now"><strong id="choiceTime"></strong>现在 · 冻结画面</div>
+        <div id="branchTime"><strong>?</strong>下一步动作</div>
+        <div id="endTime"><strong>?</strong>接触结果</div>
+      </div>
+    </div>
+    <div class="transport">
+      <button id="play" class="primary">播放</button><button id="reset" aria-label="回到起点" title="回到起点">↺</button>
+      <span id="clock"></span>
+      <input type="range" id="seek" aria-label="回放时间" min="0" max="1" step="0.001">
+      <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option><option value="2">2×</option></select>
+      <button id="jump">首次接触</button>
+    </div>
+    <div class="tracks">
+      <div class="trackshead"><span>算法 · 当前帧</span><span>整趟预警时段</span><span>首报提前量</span></div>
+      <div id="stripes"></div>
+      <div class="key"><i></i> 预警 <i></i> 首次接触 <i></i> 当前时刻 <span>空白不代表安全</span></div>
+    </div>
+  </section>
+  <aside id="forkPanel" hidden>
+    <div class="block">
+      <div class="eyebrow">预警决策　/　定格实验</div>
+      <h2>现在，要不要提醒？</h2>
+      <p>假人正以 1.4 m/s 前进。头始终居中，横杆离头的右侧还有 4 cm 横向间隙。只有眼前的观测，没有接下来的动作计划。</p>
+      <p>假设接触前至少 0.80 秒发出提示才算及时。如果现在由你决定呢？</p>
+      <div class="pair"><button id="warnNow">现在提醒</button><button id="holdOff">暂不提醒</button></div>
+    </div>
+    <div class="block" id="forkAnswer" hidden>
+      <div class="eyebrow">完全相同的过去，两种未来</div>
+      <h2 id="forkVerdict"></h2>
+      <p id="forkWhy"></p>
+      <div class="pathOption"><span>一直居中 · 未接触</span><button id="straight">回放 #328 ↗</button></div>
+      <div class="pathOption"><span>临近右移 · 头部接触</span><button id="drift">回放 #330 ↗</button></div>
+    </div>
+    <div class="block">
+      <div class="eyebrow">关于这道题</div>
+      <p>这是同一组轨迹的两种延续。你的选择只用于比较预警得失，不会改变运动。揭晓后可再选一次，也可打开任一回放切换对照。</p>
+      <p>定格时刻由裁判事后选取，不是算法能预知的倒计时。0.80 秒是演示门槛。</p>
+    </div>
+  </aside>
+  <aside id="settings">
+    <div class="block">
+      <div class="eyebrow">01　场景</div>
+      <div class="row">
+        <select id="preset" aria-label="场景"></select>
+        <button id="prev" aria-label="上一个场景">‹</button><button id="next" aria-label="下一个场景">›</button>
+      </div>
+      <div class="pair"><button id="center">头居中</button><button id="lean">右移 8 cm</button></div>
+      <p id="hint"></p>
+      <button id="swap" class="outline" hidden></button>
+    </div>
+    <div class="block">
+      <div class="verdict"><div><div class="eyebrow">02　独立接触判定</div><strong id="truth"></strong></div><span id="hitTime"></span></div>
+      <p id="comment"></p>
+    </div>
+    <div class="block params">
+      <div class="eyebrow">03　试验条件</div>
+      <label class="selectrow">头部动作<select id="motion"><option value="fixed">保持偏移</option><option value="late">临近才偏头</option><option value="return">过前缘后回正</option></select></label>
+      <div id="sliders"></div>
+      <details id="more"><summary>传感器与几何参数</summary>
+        <label class="selectrow">深度采样<select id="sensor"><option value="fine">96×64 · 理想</option><option value="rough">32×24 · 扰动</option><option value="sparse">8×8 · 稀疏</option></select></label>
+        <div id="extras"></div>
+        <p>扰动档：25% 随机失读，深度误差 ±2 cm，头位误差 ±3 cm。固定种子可复现。</p>
+      </details>
+    </div>
+  </aside>
+</div>
+<section id="batch" hidden>
+  <div class="batchhead"><div><div class="eyebrow">BENCH / 480 × 2</div><h1>480 对轨迹，三种判断</h1></div>
+  <div class="row"><button class="outline" id="examplePair" disabled>对比 #89 ⇄ #90</button><button class="outline" id="csv" disabled>导出全部 CSV ↓</button><button id="rerun" class="primary">运行对照</button></div></div>
+  <p>2 档采样 × 2 种速度 × 4 个高度 × 10 个杆端位置 × 3 个目标头位。每组跑“保持偏移”和“临近才偏头”两次，同组的外部回波与接触结果相同。独立于手动配置。</p>
+  <progress id="progress" max="960" value="0"></progress>
+  <div id="stats" hidden>
+    <div class="row"><select id="movement" aria-label="动作分组"><option value="all">全部动作</option><option value="fixed">保持偏移</option><option value="late">临近才偏头</option></select><select id="subset" aria-label="采样分组"><option value="all">全部采样</option><option value="fine">理想采样</option><option value="rough">扰动采样</option></select><span id="denoms"></span></div>
+    <table><thead><tr><th>算法</th><th>及时</th><th>迟报</th><th>漏报</th><th>误报趟数</th><th>接触前曾断报</th></tr></thead><tbody id="summary"></tbody></table>
+    <p>及时：首报至少提前 0.80 秒，仅作工程分界。断报可与及时或迟报重叠。未命中像素的试验也计入分母。</p>
+    <div class="batchhead"><h2>逐趟复查</h2><div class="row">
+      <select id="filter" aria-label="结果筛选"><option value="changed">B / C 不同</option><option value="miss">C 迟报或漏报</option><option value="false">C 误报</option><option value="lost">C 接触前断报</option><option value="all">全部</option></select>
+      <button id="back">‹</button><span id="page"></span><button id="forward">›</button>
+    </div></div>
+    <table><thead><tr><th>场景 ID</th><th>采样</th><th>速度</th><th>高度</th><th>杆端</th><th>头偏</th><th>动作</th><th>接触</th><th>A</th><th>B</th><th>C</th><th></th></tr></thead><tbody id="cases"></tbody></table>
+  </div>
+</section>
+<footer><span>直线轨道 · 合成深度 · 不模拟人体反应</span><button id="info">试验说明与边界 ↗</button></footer>
+</main>
+<dialog id="guide">
+  <div class="batchhead"><h2>如何读这场试验</h2><button id="close">关闭 ×</button></div>
+  <p>从“偏头碰杆”开始。在“头居中”和“右移 8 cm”之间切换。外部景象不变，只有 C 能收到独立的头部横移观测。拖动场景旋转，滚轮可缩放。空格播放，方向键逐帧，首次接触自动暂停。</p>
+  <h3>三个预测器</h3>
+  <p>A 对整个上身使用 52 cm 宽的固定框。B 采用五个椭球的静态轮廓。C 采用相同轮廓，但套用该帧测得的头位，不预知之后的动作。三者都知道标定尺寸、固定轨速与机位，共用相同回波。只做预警，不给通行指令。</p>
+  <h3>信号与结果</h3>
+  <p>左下角只画参与判断的橙色障碍的深度回波，不含装饰支架、导轨或地面。黑色是没有测量。每秒 15 帧，视角 87° × 58°，额外保留最近一段时间的点，并按里程推移。预测 1.6 秒内的风险。时间条悬停或点按可复查某一帧。</p>
+  <p>右下截面可切换算法。橙点是最新回波，暗点是保留的历史点，仅显示上半身附近的投影，未画算法的 1 cm 容差或纵深。时间条“断”表示曾报警、又在首次接触前停止输出。</p>
+  <p>裁判通过连续几何独立求出首次接触。假人不会听到警告后避让。接触后只展示假设继续直行的穿透回放；判分截止首次接触。预警提前量按延迟后的最早输出计算，未计人的反应或真实马达启动。</p>
+  <p>“及时”的 0.8 秒仅为演示门槛。自定义导出的 JSON 含输入、真值、逐帧预测与回波；载入时仅使用配置重新计算。全部计算在本机完成。</p>
+</dialog>
+<div id="error" hidden role="alert"></div>
+<script type="module" src="./ui.mjs"></script>
+</body>
+</html>
