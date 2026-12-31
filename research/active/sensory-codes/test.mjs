@@ -66,3 +66,17 @@ test('independent bit flips alter the next probe and preserve probability mass',
   play((...q)=>{seen.push(q);return 0},u,door,8);
   assert.deepEqual(seen[1],[30,20,10]);
 });
+
+test('unseen pairs back off even for a repeated center probe',()=>{
+  const ds=grid(),fit=laboratory(ds,bodies);
+  const cold=fit({kind:'none',p:[]}).users;
+  for(const u of cold)assert.equal(new Set(u.pose).size,1);
+  const model=fit({kind:'bands',p:[6]},'one');
+  const u=model.users[0];
+  let calls=0;
+  const q=play(()=>{calls++;return 2},u,ds[0],3);
+  assert.equal(calls,1);
+  assert.equal(q.b,q.a);
+  const v=weigh(()=>0,cold,ds,bodies,{noise:.05});
+  assert.ok(Math.abs(v.score-fit({kind:'none',p:[]}).train)<1e-8);
+});

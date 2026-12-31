@@ -47,7 +47,11 @@ export function laboratory(doors,people){
       for(let ab=0;ab<16;ab++){
         choice[ab]=counts[ab]?best(sums,ab*A):base[ab>>2];
       }
-      if(k===0)for(let a=0;a<4;a++)base[a]=counts[5*a]?choice[5*a]:fallback;
+      if(k===0){
+        for(let a=0;a<4;a++)base[a]=counts[5*a]?choice[5*a]:fallback;
+        // Even the repeated center probe may disagree under channel noise.
+        for(let ab=0;ab<16;ab++)if(!counts[ab])choice[ab]=base[ab>>2];
+      }
       let total=0;
       for(let a=0;a<4;a++){
         let sum=0;
@@ -63,7 +67,7 @@ export function laboratory(doors,people){
         max=total;ask.fill(k);pose.splice(0,16,...choice);
       }
     }
-    return {ask,pose,value:mode==='fixed'?max:values.reduce((s,x)=>s+x,0)};
+    return {ask,pose,single:mode==='one',value:mode==='fixed'?max:values.reduce((s,x)=>s+x,0)};
   }
 
   return (design,mode='active')=>{

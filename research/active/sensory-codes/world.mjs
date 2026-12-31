@@ -74,6 +74,6 @@ export function act(user,first,second){
 export function play(send,user,door,flip=0,perm=[0,1,2,3]){
   const a=perm[readAt(send,door,0)]^(flip>>2);
   const k=act(user,a);
-  const b=perm[readAt(send,door,k)]^(flip&3);
+  const b=user.single?a:perm[readAt(send,door,k)]^(flip&3);
   return {a,k,b,id:act(user,a,b)};
 }
