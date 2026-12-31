@@ -9,6 +9,8 @@ import {replayMarkers} from './marker.mjs';
 import {variants} from './bridge.mjs';
 import {project,render,faults} from './virtual-rig.mjs';
 import {oneSpot,replay} from './one-spot.mjs';
+import {windows} from './range-budget.mjs';
+import {costs,region} from './transport.mjs';
 
 const still={lean:0,roll:0,yaw:0,pitch:0};
 const lens=inertialTrack('static',0,4).at(0);
@@ -82,4 +84,18 @@ test('a future packet cannot influence earlier estimates',()=>{
   const after=replay({zero:[],packets:[first,p]},22);
   assert.deepEqual(after.out.slice(0,21),before.out);
   assert.equal(after.out[21].used,true);
+});
+
+test('the three alternate windows obey the byte limit and exact crop boundaries',()=>{
+  const full=Float32Array.from({length:24*46},(_,i)=>i);
+  assert.deepEqual(Object.values(windows).map(v=>costs(v).bytes),[3000,3000,2848,2848]);
+  for(const layout of Object.values(windows)){
+    const {x,y,width,height,lo,bins}=layout;
+    const wanted=full.filter(i=>{
+      const z=8+Math.floor(i/46),col=z%8,row=z>>3,bin=i%46+15;
+      return x<=col&&col<x+width&&y<=row&&row<y+height&&lo<=bin&&bin<lo+bins;
+    });
+    assert.equal(wanted.length,width*height*bins);
+    assert.deepEqual(region(layout)(full),wanted);
+  }
 });

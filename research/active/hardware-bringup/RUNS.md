@@ -2,6 +2,7 @@
 
 | Date | Code version | Configuration changes | Metrics (units/denominators) | Conclusion / result link |
 | --- | --- | --- | --- | --- |
+| 2027-01-01 | 预触 2 故障 a362453a、窗口 cca9dc01 | EXPLORE 复用原 66 ms 记录。重画 16 种上视条件，比较三种不增加载荷的附加回波窗 | 擦边 576 对，镜框途中左 / 右滑 2 cm，漏掉 42→63 / 63。1,152 对细暗杆不及时 891，其中 762 及时期限内无直接候选。三种改窗及时 229 / 234 / 249，原 261 | [纯离线复算](pretouch/walk/filament/VIRTUAL.md)。保留原窗和估零，单点暂不切换。未测实物 |
 | 2026-12-30 | 预触 2 读出 `2d31eb31`、`3d16e9fa`、`89b0e71e`，纸靶 `f0b3732a` | EXPLORE 原记录复放。6×3×32、66 ms 与同延迟主距离比。合并格、插值与标记丢失另列 | 1,152 对细暗杆及时 105→261，误报 128→148。偏头 576 对加室内像素及时 239→343，误报 148→132 | [读出与纸靶](pretouch/walk/filament/BENCH.md) · [插值保留](pretouch/walk/filament/BRIDGES.md)。未验证板上时序或实际佩戴 |
 | 2026-12-30 | 预触 2 细暗与头偏 `18d5fbf3`，首报复核 `f0b3732a` | EXPLORE 合成 155,520 趟含开发和折转。胸前 +10°、10 Hz、22 ms、33 ms。主距离加同排弱峰与头部内侧补报 | 1,152 对细暗杆及时 126→292，误报 128→151，严格首段 102→174。偏头 576 对加室内像素及时 244→364，误报 149→133 | [成对结果](pretouch/walk/filament/RESULTS.md) · [头位](pretouch/walk/filament/HEAD.md) · [复算](pretouch/walk/filament/README.md)。5 mm 圆线多方向仅 8/216。证据 `artifacts.local/work/filament-20261230/` |
 | 2026-12-30 | 预触 2 平板 `44a4a2f9` | EXPLORE 合成，复用胸前 4,608 对，启动俯仰校准，改变偏航权重，平移单独控制 | 偏摆板、受限平移，liveD 全→半偏航修正，及时 3899→3951，误报 853→829，无关联 184→173 | [校准取舍](pretouch/walk/sweep/FIXTURE.md)。正对板与水平偏摆下收益不同 |
