@@ -10,10 +10,16 @@ import {playback} from '../filament/judge.mjs';
 import {loadModel} from '../filament/scores.mjs';
 import {packets,encode} from './example.mjs';
 import {session} from './stream.mjs';
+import {change} from './bias.mjs';
 
-export function check(a,i,opt,head,ref,feed,samples){
+export function check(a,i,opt,head,ref,feed,samples,setting=null){
   const obs=playback(a.scenes[i],a.records[i],opt,{delay:66}),events=[];
-  for(const input of packets(a,i,opt,head)){
+  let n=0;
+  for(const input of packets(a,i,opt,head,setting?'robust':'nominal')){
+    if(setting&&input.tof){
+      const {counts,ambient}=input.tof;
+      Object.assign(input.tof,change({counts,ambient},setting,++n));
+    }
     const row=JSON.parse(encode(input));
     const start=performance.now(),v=feed(row),time=performance.now()-start;
     if(v.ready)continue;
@@ -43,7 +49,8 @@ export function check(a,i,opt,head,ref,feed,samples){
   }]));
   const alarms=score({...obs,ticks},worldPolicies(obs,policies));
   for(const r of alarms){
-    const key=(head==='none'?'':head+'~')+(r.name==='base'?'trim':'three');
+    const prefix=setting?setting+'-robust-':head==='none'?'':head+'~';
+    const key=prefix+(r.name==='base'?'trim':'three');
     const saved=ref.views.run.alarms[key];
     for(const [k,x] of Object.entries(saved))assert.equal(r[k],x,[head,r.name,a.id,i,k].join('/'));
   }
@@ -76,4 +83,26 @@ export function verify(out){
   }
   return {cpu:cpus()[0].model,node:process.version,trials,ticks,counts,timings};
 }
-if(import.meta.main)console.log(JSON.stringify(verify(process.argv[2])));
+export function verifyRobust(out){
+  const dir=join(out,'records','calibration'),ref=join(out,'calibration','bias');
+  const {manifest,run}=open(dir),other=open(ref);
+  assert.equal(run.digest,other.manifest.meta.input);
+  const feed=session(loadModel(join(out,'..','sweep-20261230')));
+  const counts={};
+  let trials=0,ticks=0;
+  for(const [b,i] of other.manifest.meta.blocks.entries()){
+    const j=(7*b+3)%manifest.meta.size,a=read(dir,i)[j],prior=read(ref,b)[j];
+    for(const kind of ['clean','under','over','switch','gradient'])for(const s of a.scenes.keys()){
+      ticks+=check(a,s,manifest.meta.opt,'none',prior[s],feed,null,kind);
+      const tag=a.scenes[s].group+'/'+kind;
+      counts[tag]=(counts[tag]??0)+1;
+      trials++;
+    }
+  }
+  return {trials,ticks,counts};
+}
+if(import.meta.main){
+  const [out,mode='nominal']=process.argv.slice(2);
+  assert.ok(['nominal','robust'].includes(mode));
+  console.log(JSON.stringify(mode==='nominal'?verify(out):verifyRobust(out)));
+}
