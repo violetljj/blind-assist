@@ -1,5 +1,7 @@
 # 预触 2 · 无界面悬空障碍实验引擎
 
+[三帧弱回波、无标记头位与共架滑移](continuity/RESULTS.md) · [快速对照和逐帧输入](continuity/README.md) · [背景误差](continuity/CALIBRATION.md)
+
 [细暗杆、圆线和低成本头位定位](filament/RESULTS.md) · [台架与现有板卡](filament/BENCH.md) · [快速复算和逐帧输入](filament/README.md)
 
 [单颗 8×8 的点快通道与占据辅助、头肩分层、晃动和输出时序](sweep/RESULTS.md) · [逐帧接口和单例重放](sweep/README.md)

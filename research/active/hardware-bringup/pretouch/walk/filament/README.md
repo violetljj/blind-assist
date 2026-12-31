@@ -1,5 +1,7 @@
 # 一颗 8×8 提前看细杆，用低成本信号估计头偏
 
+后续已在[三帧和无标记轮廓](../continuity/RESULTS.md)中比较累积收益、免眼镜方案和偏头细暗组合。沿用本页的 66 ms 小窗口条件。
+
 [离线故障回放](VIRTUAL.md) · 镜框滑移、遮挡、单点续跟与细暗杆失时分解，含沿用既有记录的命令。
 
 [结论与失败条件](RESULTS.md) · [头部位置](HEAD.md) · [台架与传输](BENCH.md) · [JPEG 标定](FIT-LENS.md) · [合并距离格](GROUPED.md) · [插值取舍](BRIDGES.md) · [计划](PLAN.md) · [换种子前的选择](FREEZE.md)
