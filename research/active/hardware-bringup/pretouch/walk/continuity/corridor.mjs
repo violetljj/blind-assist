@@ -16,20 +16,22 @@ export function corridor({frames=3,threshold=5.4,spread=40,inner=.65,
   width=1,height=.65,mode='either',strong=false}={}){
   // Link each immutable delivered depth array to its predecessor. This
   // avoids advancing state twice if several head policies read the same tick.
-  const prevOf=new WeakMap(),byFrame=new WeakMap();
+  const adjacent=new WeakMap();
   function make(profile){
     const update=tracks(profile,{frames,threshold,spread});
     let last=null;
     return packet=>{
-      if(last&&packet.t-last.t<=.125)prevOf.set(packet.depth,last.depth);
-      last={t:packet.t,depth:packet.depth};
+      const current={t:packet.t,hits:[]};
+      adjacent.set(packet.depth,{current,previous:last&&packet.t-last.t<=.125?last:null});
+      last=current;
       return update(packet);
     };
   }
   function filter(p,f,hits){
     const view=f.views[0],key=view.depth;
-    byFrame.set(key,hits);
-    const prev=byFrame.get(prevOf.get(key))??[],center=p.x+p.lean;
+    const {current,previous}=adjacent.get(key);
+    current.hits=hits;
+    const prev=previous?.hits??[],center=p.x+p.lean;
     return hits.filter(hit=>{
       const {near,radius}=context(p,f,hit);
       if(near)return false;
